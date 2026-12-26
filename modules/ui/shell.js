@@ -1,0 +1,576 @@
+/**
+ * PRISMA OS v3.0 — Lazy-Mounted UI Shell, Magnetic Edge-Tuck Floating Dock,
+ * SillyTavern Toolbar Shortcut, Dynamic Theme/Accent Engine & Logical 9-Tab Navigation
+ */
+
+import { getConfig, saveConfig } from '../core/st-bridge.js';
+import { bus, esc } from '../core/utils.js';
+import { QUICK_BEATS, armBeat, clearPendingBeat, getPendingBeat } from '../engines/director.js';
+import { getLibrarySnapshot } from '../engines/dual-engine.js';
+import { getLastScan, scanPreset } from '../engines/preset-hub.js';
+import { renderCognitionTab } from './tabs/tab-cognition.js';
+import { renderContinuityTab } from './tabs/tab-continuity.js';
+import { renderDirectorTab } from './tabs/tab-director.js';
+import { renderEngineTab } from './tabs/tab-engine.js';
+import { renderHubTab } from './tabs/tab-hub.js';
+import { renderLibraryTab } from './tabs/tab-library.js';
+import { renderRoutingTab } from './tabs/tab-routing.js';
+import { renderSetsTab } from './tabs/tab-sets.js';
+import { renderSettingsTab } from './tabs/tab-settings.js';
+
+export const DOCK_ICONS = {
+  prism: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 21 19 3 19"/><line x1="12" y1="3" x2="12" y2="19"/><line x1="7.5" y1="11" x2="16.5" y2="11"/></svg>`,
+  star:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 6.8L21 12l-6.4 3.2L12 22l-2.6-6.8L3 12l6.4-3.2L12 2z"/></svg>`,
+  moon:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`,
+  spark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.5 8.5 22 12 15.5 15.5 12 22 8.5 15.5 2 12 8.5 8.5 12 2"/><circle cx="12" cy="12" r="2"/></svg>`,
+  orb:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-24 12 12)"/></svg>`,
+};
+
+const ICON = {
+  hub:        `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>`,
+  sets:       `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+  routing:    `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 8.5L15.5 15.5"/><path d="M18 6h-5a3 3 0 0 0-3 3v6"/></svg>`,
+  library:    `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+  continuity: `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`,
+  cognition:  `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 4.1 3 5.2V17h6v-2.8c1.8-1.1 3-3 3-5.2a6 6 0 0 0-6-6z"/><line x1="9" y1="21" x2="15" y2="21"/></svg>`,
+  director:   `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>`,
+  engine:     `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>`,
+  settings:   `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+};
+
+const TABS = [
+  { id: 'hub',        label: 'Preset Hub',  icon: ICON.hub,        render: renderHubTab },
+  { id: 'sets',       label: 'ชุดพรีเซ็ต',  icon: ICON.sets,       render: renderSetsTab },
+  { id: 'routing',    label: 'Routing',     icon: ICON.routing,    render: renderRoutingTab },
+  { id: 'library',    label: 'Library',     icon: ICON.library,    render: renderLibraryTab },
+  { id: 'continuity', label: 'Continuity',  icon: ICON.continuity, render: renderContinuityTab },
+  { id: 'cognition',  label: 'Cognition',   icon: ICON.cognition,  render: renderCognitionTab },
+  { id: 'director',   label: 'Director',    icon: ICON.director,   render: renderDirectorTab },
+  { id: 'engine',     label: 'Engine/API',  icon: ICON.engine,     render: renderEngineTab },
+  { id: 'settings',   label: 'ธีม & ระบบ',  icon: ICON.settings,   render: renderSettingsTab },
+];
+
+let _dockEl = null;
+let _toolbarBtnEl = null;
+let _islandEl = null;
+let _rootEl = null;
+let _steerEl = null;
+let _activeTab = 'hub';
+let _isOpen = false;
+let _islandTimer = null;
+let _snackTimer = null;
+let _tuckTimer = null;
+let _unsubs = [];
+let _initOpts = {};
+
+const uiApi = {
+  applyTheme,
+  applyDockStyle,
+  refreshHeader,
+  refreshDockBadge,
+  refreshSteerBar,
+  snack,
+  openModal,
+  openSheet,
+  closeSheet,
+  selectTab,
+};
+
+function getDockIconSvg(iconId) {
+  return DOCK_ICONS[iconId] || DOCK_ICONS.prism;
+}
+
+/* ── Live Theme, Custom Accent, Radius, Font Scale & Glass Blur Engine ── */
+export function applyTheme() {
+  const cfg = getConfig();
+  const root = document.documentElement;
+  root.setAttribute('data-plm-theme', cfg.theme || 'obsidian');
+  root.setAttribute('data-plm-style', cfg.style || 'editorial');
+
+  const ap = cfg.appearance || {};
+
+  // 1) Custom Accent Color Override (or cleanly revert to theme default)
+  if (ap.customAccent && /^#[0-9a-f]{6}$/i.test(ap.customAccent)) {
+    root.style.setProperty('--plm-acc', ap.customAccent);
+    root.style.setProperty('--plm-acc-g', `color-mix(in srgb, ${ap.customAccent} 15%, transparent)`);
+    root.style.setProperty('--plm-glow', `color-mix(in srgb, ${ap.customAccent} 22%, transparent)`);
+  } else {
+    root.style.removeProperty('--plm-acc');
+    root.style.removeProperty('--plm-acc-g');
+    root.style.removeProperty('--plm-glow');
+  }
+
+  // 2) Corner Radius Override (0..26px)
+  if (ap.radiusPx !== null && ap.radiusPx !== undefined && !Number.isNaN(Number(ap.radiusPx))) {
+    const r = Math.max(0, Math.min(26, Number(ap.radiusPx)));
+    root.style.setProperty('--plm-r-card', `${r}px`);
+    root.style.setProperty('--plm-r-ctl', `${Math.max(0, Math.round(r * 0.72))}px`);
+    root.style.setProperty('--plm-r-sheet', `${Math.min(30, r + 6)}px`);
+  } else {
+    root.style.removeProperty('--plm-r-card');
+    root.style.removeProperty('--plm-r-ctl');
+    root.style.removeProperty('--plm-r-sheet');
+  }
+
+  // 3) Glass Blur (0..36px)
+  const blur = Math.max(0, Math.min(36, Number(ap.glassBlur ?? 24)));
+  root.style.setProperty('--plm-glass-blur', `${blur}px`);
+
+  // 4) UI Font Scale (90..115%)
+  const scale = Math.max(90, Math.min(115, Number(ap.fontScale ?? 100)));
+  if (_rootEl) {
+    _rootEl.style.fontSize = `${(scale / 100) * 16}px`;
+  }
+}
+
+/* ── Magnetic Edge-Tuck Timer ── */
+function scheduleDockTuck(delayMs = 2400) {
+  clearTimeout(_tuckTimer);
+  const d = getConfig().dock;
+  if (!_dockEl) return;
+  if (!d.edgeTuck || _isOpen || _dockEl.classList.contains('dragging')) {
+    _dockEl.classList.remove('tucked');
+    return;
+  }
+  _tuckTimer = setTimeout(() => {
+    if (_dockEl && !_isOpen && !_dockEl.classList.contains('dragging') && getConfig().dock.edgeTuck) {
+      _dockEl.classList.add('tucked');
+    }
+  }, delayMs);
+}
+
+export function applyDockStyle() {
+  const d = getConfig().dock;
+  const mode = d.mode || 'floating'; // 'floating' | 'toolbar' | 'both'
+  const sizePx = Math.max(32, Math.min(64, Number(d.sizePx ?? 46)));
+  const opacity = Math.max(15, Math.min(100, Number(d.opacity ?? 92))) / 100;
+  const side = d.side === 'left' ? 'left' : 'right';
+
+  // Expose dock CSS vars globally so Settings live preview mirrors the real dock!
+  document.documentElement.style.setProperty('--plm-dock-size', `${sizePx}px`);
+  document.documentElement.style.setProperty('--plm-dock-op', String(opacity));
+
+  if (_dockEl) {
+    _dockEl.classList.toggle('plm-hidden', mode === 'toolbar');
+    _dockEl.setAttribute('data-look', d.look || 'solid');
+    _dockEl.setAttribute('data-shape', d.shape || 'squircle');
+    _dockEl.setAttribute('data-side', side);
+    _dockEl.style.top = `${Math.min(86, Math.max(10, Number(d.yPct ?? 46)))}%`;
+
+    if (side === 'left') {
+      _dockEl.style.left = '12px';
+      _dockEl.style.right = 'auto';
+    } else {
+      _dockEl.style.right = '12px';
+      _dockEl.style.left = 'auto';
+    }
+
+    const iconWrap = _dockEl.querySelector('.plm-dock-ico');
+    if (iconWrap) iconWrap.innerHTML = getDockIconSvg(d.icon);
+
+    if (!d.edgeTuck) {
+      clearTimeout(_tuckTimer);
+      _dockEl.classList.remove('tucked');
+    } else {
+      scheduleDockTuck(1800);
+    }
+  }
+
+  syncToolbarShortcut(mode === 'toolbar' || mode === 'both');
+}
+
+/* ── SillyTavern Extensions Menu / Toolbar Shortcut ── */
+function syncToolbarShortcut(shouldShow) {
+  if (!shouldShow) {
+    if (_toolbarBtnEl) {
+      _toolbarBtnEl.remove();
+      _toolbarBtnEl = null;
+    }
+    return;
+  }
+
+  const host =
+    _initOpts.toolbarMount ||
+    document.querySelector('#prisma-st-toolbar-slot') ||
+    document.querySelector('#extensionsMenu');
+
+  if (!host) return;
+
+  if (!_toolbarBtnEl || !_toolbarBtnEl.isConnected) {
+    _toolbarBtnEl = document.createElement('button');
+    _toolbarBtnEl.id = 'plm-st-toolbar-btn';
+    _toolbarBtnEl.type = 'button';
+    _toolbarBtnEl.className = 'plm-st-menu-item list-group-item flex-container flexGap5';
+    _toolbarBtnEl.innerHTML = `${DOCK_ICONS.prism}<span>PRISMA OS</span><span class="plm-st-menu-badge">v3</span>`;
+    _toolbarBtnEl.addEventListener('click', () => openSheet());
+    host.appendChild(_toolbarBtnEl);
+  }
+}
+
+export function refreshDockBadge(cotWarn = false) {
+  const { unread } = getLibrarySnapshot();
+  if (_dockEl) {
+    const badge = _dockEl.querySelector('.plm-dock-badge');
+    if (cotWarn) {
+      _dockEl.classList.add('cot-warn');
+      if (badge) badge.textContent = '!';
+    } else {
+      _dockEl.classList.remove('cot-warn');
+      _dockEl.classList.toggle('has-unread', unread > 0);
+      if (badge) badge.textContent = unread > 99 ? '99+' : String(unread || '');
+    }
+  }
+  if (_toolbarBtnEl) {
+    const b = _toolbarBtnEl.querySelector('.plm-st-menu-badge');
+    if (b) b.textContent = cotWarn ? '!' : unread > 0 ? String(unread) : 'v3';
+  }
+}
+
+export function refreshHeader() {
+  if (!_rootEl) return;
+  const sub = _rootEl.querySelector('.plm-head-sub');
+  const scan = getLastScan();
+  if (sub) {
+    sub.textContent = scan?.ok
+      ? `${scan.name} · ${scan.enabledCount}/${scan.total} เปิดอยู่${scan.activeThinkers[0] ? ` · ${scan.activeThinkers[0].label}` : ''}`
+      : 'พร้อมเชื่อมต่อพรีเซ็ต PRISMA LUMINARY';
+  }
+}
+
+export function snack(msg, kind = '') {
+  if (!_rootEl) return;
+  const el = _rootEl.querySelector('.plm-snack');
+  if (!el) return;
+  el.textContent = String(msg || '');
+  el.className = `plm-snack show${kind ? ` ${kind}` : ''}`;
+  clearTimeout(_snackTimer);
+  _snackTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+export function showIsland({ title, details = [], kind = 'ok', autoHideMs = 4800, actionTab = null }) {
+  const cfg = getConfig();
+  if (cfg.cognition.islandToast === 'off') return;
+  if (cfg.cognition.islandToast === 'dock_only') {
+    refreshDockBadge(kind === 'warn');
+    return;
+  }
+  if (!_islandEl) mountIsland();
+
+  _islandEl.className = `show ${kind}`;
+  _islandEl.innerHTML = `
+    <div class="plm-isl-bar">
+      <span>${kind === 'warn' ? '⚠' : '◈'}</span>
+      <strong>${esc(title)}</strong>
+      <span class="plm-meta">${details.length ? '▾' : '✕'}</span>
+    </div>
+    ${
+      details.length
+        ? `<div class="plm-isl-detail">
+            <ul>${details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
+            <div class="plm-isl-actions">
+              ${actionTab ? `<button class="plm-btn sm acc" data-isl-go="${actionTab}">เปิดดูรายละเอียด</button>` : ''}
+              <button class="plm-btn sm" data-isl-close>ปิด</button>
+            </div>
+          </div>`
+        : ''
+    }`;
+
+  _islandEl.querySelector('.plm-isl-bar')?.addEventListener('click', () => {
+    if (details.length) _islandEl.classList.toggle('open');
+    else _islandEl.classList.remove('show');
+  });
+  _islandEl.querySelector('[data-isl-close]')?.addEventListener('click', () => {
+    _islandEl.classList.remove('show', 'open');
+  });
+  _islandEl.querySelector('[data-isl-go]')?.addEventListener('click', (e) => {
+    const t = e.currentTarget.getAttribute('data-isl-go');
+    _islandEl.classList.remove('show', 'open');
+    openSheet(t || 'cognition');
+  });
+
+  clearTimeout(_islandTimer);
+  if (autoHideMs > 0) {
+    _islandTimer = setTimeout(() => {
+      if (!_islandEl.classList.contains('open')) {
+        _islandEl.classList.remove('show');
+      }
+    }, autoHideMs);
+  }
+}
+
+export function openModal({ title, bodyHTML, confirmLabel = 'ตกลง', hideCancel = false, onConfirm = null }) {
+  if (!_rootEl) return;
+  const wrap = _rootEl.querySelector('.plm-modal-wrap');
+  if (!wrap) return;
+
+  wrap.innerHTML = `
+    <div class="plm-modal" role="dialog" aria-modal="true">
+      <div class="plm-box-hd" style="margin-bottom:12px">
+        <div class="plm-box-title">${esc(title)}</div>
+        <button class="plm-ibtn" style="width:30px;height:30px" data-mclose>✕</button>
+      </div>
+      <div class="plm-modal-body">${bodyHTML}</div>
+      <div class="plm-toolbar" style="justify-content:flex-end;margin-top:14px">
+        ${hideCancel ? '' : `<button class="plm-btn" data-mclose>ยกเลิก</button>`}
+        <button class="plm-btn acc" data-mok>${esc(confirmLabel)}</button>
+      </div>
+    </div>`;
+
+  const close = () => wrap.classList.remove('show');
+  wrap.querySelectorAll('[data-mclose]').forEach((b) => b.addEventListener('click', close));
+  wrap.querySelector('[data-mok]')?.addEventListener('click', async () => {
+    if (onConfirm) {
+      const res = await onConfirm();
+      if (res === false) return;
+    }
+    close();
+  });
+  wrap.classList.add('show');
+}
+
+/* ── Lazy Mount Main Sheet ── */
+function ensureSheetMounted() {
+  if (_rootEl) return;
+  _rootEl = document.createElement('div');
+  _rootEl.id = 'plm-root';
+  _rootEl.innerHTML = `
+    <div class="plm-sheet" role="dialog" aria-label="PRISMA OS">
+      <header class="plm-head">
+        <div class="plm-brand-mark">${DOCK_ICONS.prism}</div>
+        <div class="plm-head-tx">
+          <div class="plm-head-title">PRISMA OS <span class="plm-ver-tag">v3.0</span></div>
+          <div class="plm-head-sub">กำลังโหลดข้อมูล...</div>
+        </div>
+        <button class="plm-ibtn" data-act="close" title="ปิดหน้าต่าง">✕</button>
+      </header>
+      <nav class="plm-tabs" role="tablist">
+        ${TABS.map(
+          (t) => `<button class="plm-tab" role="tab" data-tab="${t.id}">${t.icon}<span>${esc(t.label)}</span></button>`
+        ).join('')}
+      </nav>
+      <main class="plm-body"></main>
+      <div class="plm-modal-wrap"></div>
+      <div class="plm-snack" role="status"></div>
+    </div>`;
+
+  _rootEl.addEventListener('click', (e) => {
+    if (e.target === _rootEl) closeSheet();
+  });
+  _rootEl.querySelector('[data-act="close"]')?.addEventListener('click', closeSheet);
+  _rootEl.querySelectorAll('.plm-tab[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => selectTab(btn.getAttribute('data-tab')));
+  });
+
+  document.body.appendChild(_rootEl);
+  applyTheme();
+}
+
+export function selectTab(tabId) {
+  ensureSheetMounted();
+  const tab = TABS.find((t) => t.id === tabId) || TABS[0];
+  _activeTab = tab.id;
+
+  _rootEl.querySelectorAll('.plm-tab').forEach((b) => {
+    const isOn = b.getAttribute('data-tab') === _activeTab;
+    b.classList.toggle('on', isOn);
+    if (isOn) {
+      b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  });
+
+  const body = _rootEl.querySelector('.plm-body');
+  if (body) {
+    body.scrollTop = 0;
+    tab.render(body, uiApi);
+  }
+}
+
+export async function openSheet(tabId = null) {
+  ensureSheetMounted();
+  _isOpen = true;
+  clearTimeout(_tuckTimer);
+  _dockEl?.classList.remove('tucked');
+  _rootEl.classList.add('open');
+  if (!getLastScan()?.ok) await scanPreset();
+  refreshHeader();
+  selectTab(tabId || _activeTab);
+}
+
+export function closeSheet() {
+  if (!_rootEl) return;
+  _isOpen = false;
+  _rootEl.classList.remove('open');
+  scheduleDockTuck(2000);
+}
+
+/* ── Magnetic Free-Drag + Edge-Snap + Auto-Tuck Floating Dock ── */
+function mountDock() {
+  if (_dockEl) return;
+  _dockEl = document.createElement('button');
+  _dockEl.id = 'plm-dock';
+  _dockEl.type = 'button';
+  _dockEl.title = 'เปิด PRISMA OS (ลากเพื่อย้ายขอบจอ)';
+  _dockEl.innerHTML = `<span class="plm-dock-ico" style="display:flex;align-items:center;justify-content:center">${DOCK_ICONS.prism}</span><span class="plm-dock-badge"></span>`;
+
+  let startX = 0, startY = 0, grabOffX = 0, grabOffY = 0;
+  let moved = false, dragging = false;
+
+  _dockEl.addEventListener('pointerdown', (e) => {
+    clearTimeout(_tuckTimer);
+    _dockEl.classList.remove('tucked');
+
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+
+    const rect = _dockEl.getBoundingClientRect();
+    grabOffX = e.clientX - rect.left;
+    grabOffY = e.clientY - rect.top;
+    _dockEl.setPointerCapture?.(e.pointerId);
+  });
+
+  _dockEl.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    if (getConfig().dock.locked) return;
+
+    if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) > 7) {
+      moved = true;
+      _dockEl.classList.add('dragging');
+    }
+    if (!moved) return;
+
+    const w = _dockEl.offsetWidth || 46;
+    const h = _dockEl.offsetHeight || 46;
+    const nx = Math.max(4, Math.min(window.innerWidth - w - 4, e.clientX - grabOffX));
+    const ny = Math.max(44, Math.min(window.innerHeight - h - 12, e.clientY - grabOffY));
+
+    _dockEl.style.left = `${nx}px`;
+    _dockEl.style.right = 'auto';
+    _dockEl.style.top = `${ny}px`;
+  });
+
+  _dockEl.addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    _dockEl.classList.remove('dragging');
+
+    if (moved) {
+      const cfg = getConfig();
+      const centerX = e.clientX;
+      cfg.dock.side = centerX < window.innerWidth / 2 ? 'left' : 'right';
+      const pct = Math.round(Math.min(86, Math.max(10, (e.clientY / Math.max(1, window.innerHeight)) * 100)));
+      cfg.dock.yPct = pct;
+      saveConfig();
+      // Magnetic snap to edge + start tuck timer
+      applyDockStyle();
+    } else {
+      openSheet();
+    }
+  });
+
+  _dockEl.addEventListener('pointercancel', () => {
+    dragging = false;
+    _dockEl.classList.remove('dragging');
+    applyDockStyle();
+  });
+
+  document.body.appendChild(_dockEl);
+  applyDockStyle();
+}
+
+function mountIsland() {
+  if (_islandEl) return;
+  _islandEl = document.createElement('div');
+  _islandEl.id = 'plm-island';
+  document.body.appendChild(_islandEl);
+}
+
+/* ── Quick-Steer Director Strip ── */
+export function refreshSteerBar(mountTarget = null) {
+  const cfg = getConfig();
+  const host = mountTarget || _initOpts.steerMount || document.querySelector('#prisma-steer-slot') || document.querySelector('#form_sheld');
+  if (!cfg.director?.showQuickBar || !host) {
+    if (_steerEl) _steerEl.remove();
+    _steerEl = null;
+    return;
+  }
+
+  if (!_steerEl) {
+    _steerEl = document.createElement('div');
+    _steerEl.id = 'plm-steer-bar';
+    if (host.id === 'prisma-steer-slot') host.appendChild(_steerEl);
+    else host.prepend(_steerEl);
+  }
+
+  const pending = getPendingBeat();
+  _steerEl.innerHTML = QUICK_BEATS.map(
+    (b) => `<button type="button" class="plm-steer-chip${pending?.id === b.id ? ' armed' : ''}" data-qbeat="${b.id}">${b.icon} ${esc(b.short)}</button>`
+  ).join('');
+
+  _steerEl.querySelectorAll('[data-qbeat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-qbeat');
+      if (pending?.id === id) {
+        clearPendingBeat();
+      } else {
+        const armed = armBeat(id);
+        showIsland({ title: `ตั้งคำสั่ง One-Shot: ${armed.label} (เฉพาะตาถัดไป)`, kind: 'ok', autoHideMs: 2600 });
+      }
+      refreshSteerBar(mountTarget);
+    });
+  });
+}
+
+export function initShell(options = {}) {
+  _initOpts = options || {};
+  applyTheme();
+  mountDock();
+  mountIsland();
+  refreshDockBadge();
+  refreshSteerBar(_initOpts.steerMount || null);
+
+  _unsubs.push(
+    bus.on('snack', ({ msg, kind }) => snack(msg, kind)),
+    bus.on('library-updated', () => refreshDockBadge()),
+    bus.on('director-beat', () => refreshSteerBar(_initOpts.steerMount || null)),
+    bus.on('cognition-audit', (audit) => {
+      if (!audit) return;
+      if (audit.status === 'warn') {
+        refreshDockBadge(true);
+        showIsland({
+          title: `Cognition · ${audit.thinker} (${audit.issues.length} ข้อสังเกต)`,
+          details: [...audit.issues, ...audit.lint],
+          kind: 'warn',
+          actionTab: 'cognition',
+        });
+      } else if (audit.status === 'healed') {
+        showIsland({
+          title: `กู้คืนแท็ก CoT อัตโนมัติแล้ว · ${audit.thinker}`,
+          kind: 'ok',
+          autoHideMs: 3200,
+        });
+      }
+    }),
+    bus.on('continuity-updated', () => {
+      if (_isOpen && _activeTab === 'continuity') selectTab('continuity');
+    })
+  );
+
+  return uiApi;
+}
+
+export function destroyShell() {
+  clearTimeout(_islandTimer);
+  clearTimeout(_snackTimer);
+  clearTimeout(_tuckTimer);
+  _unsubs.forEach((fn) => fn());
+  _unsubs = [];
+  _dockEl?.remove();
+  _toolbarBtnEl?.remove();
+  _islandEl?.remove();
+  _rootEl?.remove();
+  _steerEl?.remove();
+  _dockEl = _toolbarBtnEl = _islandEl = _rootEl = _steerEl = null;
+  _isOpen = false;
+}

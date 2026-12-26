@@ -1,0 +1,68 @@
+# Changelog — PRISMA OS
+
+## [3.0.3] — Iconic Bespoke Native Cards & 1-Tap Native vs Classic Regex Switcher
+### Added
+- **Unified 1-Tap Card Render Mode Switcher (Routing Tab)**:
+  - `✨ การ์ดแบบใหม่ (PRISMA OS)` — enables Native Card Renderer and automatically disables legacy Prisma card Regexes in SillyTavern (zero double-rendering).
+  - `📜 ใช้ Regex เดิมของพรีเซ็ต` — disables Native Card Renderer and automatically restores legacy Prisma card Regexes in SillyTavern so original preset Regex cards render untouched while all other PRISMA OS engines keep running.
+  - Powered by atomic `setCardRenderEngine('native' | 'regex')` in `modules/engines/dual-engine.js` with live `render-mode-changed` event synchronization.
+
+### Changed
+- **Authentic Iconic Redesign for All 23 Native Cards (`styles/cards.css` & `modules/renderers/native-renderer.js`)**:
+  - Upgraded every card family with rich visual identities matching & elevating the original Prisma Luminary Regex aesthetic while sharing ONE lightweight CSS sheet (zero `<iframe>`s):
+    - `LOC` / `LOCS` (prismatic top hairline, location pin eyebrow, clock badge, cast pill chips)
+    - `MIND_W` / `MIND_M` / `MIND_F` / `MIND_C` / `MIND_T` (whisper quote box, Mask vs glowing Truth split, stepped badges, chat composer deleted draft + sent bubble)
+    - `NEWS` (crimson breaking-news masthead), `BANK` (authentic Thai e-slip receipt with verified checkmark & tabular numerals), `SOCIAL` (gradient initial avatar & engagement strip), `EDIT` / `CUT` (cinema clapperboard bar)
+    - `LIVE` (pulsing crimson LIVE badge, golden Superchat banner, interactive live polls), `PT` (classic Pantip deep-indigo header + comment counters), `WP` (Wattpad warm coral masthead), `GC`
+    - `BAG_UI` (tactile RPG item slots), `REL_WEB` / `REL_CARD` (gradient affinity bars), `WEAR` (Lookbook showcase), `REV` / `RECAP`, and refined `Prisma Mind` CoT drawer.
+- **Classic Regex Safety Guard**: `hydrateMessageElement()` exits immediately when `nativeRenderer` is `false`, guaranteeing SillyTavern's own Regex DOM is never touched.
+
+## [3.0.2] — Magnetic Edge-Tuck Dock Studio & Expanded 10-Theme Engine
+### Added
+- **Magnetic Floating Dock Studio**:
+  - Free-slide size (`32px–64px`) and idle opacity (`15%–100%`) sliders with live preview.
+  - Full X/Y drag physics with automatic magnetic snap to nearest edge (Left/Right) + **Magnetic Edge-Tuck** (auto-tucks half-way into the screen edge after idle so it never blocks RP text).
+  - Position Lock toggle (prevent accidental mobile drag), 3 shapes (`squircle` / `circle` / `pill`), 4 looks (`solid` / `glass` / `ring` / `minimal`), and 5 custom SVG icons (`prism` / `star` / `moon` / `spark` / `orb`).
+- **Expanded Theme Studio**:
+  - 10 curated themes (7 original classics + 3 new atmospheric themes: `Velvet`, `Aurora`, `Porcelain`).
+  - Custom Accent Color picker + 8 quick accent swatches (with 1-click reset to theme default).
+  - Live fine-tuning sliders for Corner Radius (`0–26px`), UI Font Scale (`90%–115%`), and Glass Blur (`0–36px`) plus an embedded Live Preview stage.
+
+## [3.0.1] — UI Polish, Mobile Zero-Overflow, ST Toolbar Shortcut & Regex Auto-Migration
+### Added
+- **SillyTavern Toolbar Shortcut (`#extensionsMenu`)**: 3-way Dock display mode in Settings (`ปุ่มลอย` / `แถบ ST` / `ทั้งคู่`) allowing users to hide the floating dock completely and launch PRISMA OS from SillyTavern's Extensions menu.
+- **1-Click Legacy Regex Auto-Migration Helper**: Built directly into the `Routing` tab (`scanLegacyPrismaRegexes`, `disableLegacyPrismaRegexes`, `restoreLegacyPrismaRegexes`) to detect old Prisma card regexes in SillyTavern and disable/restore them safely without deletion.
+- **Crisp SVG Tab Icons & Refined Editorial Surfaces**: Unified inline geometric SVG icons for all 9 tabs, ambient prismatic header wash, top inner hairline elevation, mobile bottom-sheet handle bar, and tactile 2-column Mode Cards for Engine/API.
+
+### Changed
+- **Logical Tab Order**: Reordered tabs to `Preset Hub → ชุดพรีเซ็ต → Routing → Library → Continuity → Cognition → Director → Engine/API → ธีม & ระบบ`.
+
+### Fixed
+- Fixed horizontal container overflow on narrow mobile screens (`360px–420px`) caused by wide inline segmented controls inside `.plm-box-hd` and `.plm-row`.
+- Fixed theme/style selector mismatch (`:root[data-plm-theme]` / `:root[data-plm-style]`) so all 7 themes × 4 styles apply seamlessly across Shell, Dock, Island, and Native RP Cards.
+
+## [3.0.0] — Native SillyTavern Extension Release
+### Added
+- **Standalone Zero-Build SillyTavern Extension**: Installable directly via GitHub URL (`manifest.json` + modular ES Modules).
+- **Smart Cognition v2 (Non-Destructive Runtime Layer)**:
+  - Works with all 12 Prisma Luminary Thinkers (`ALL-ROUND`, `LITERARY EMPATH`, `DIALECTIC`, `WORLD ARCHITECT` × `FULL / LITE / TURBO`) without modifying preset contents.
+  - Proxy-Safe Delivery (`role: "user"` Depth-0 Contract + Mechanical Seal + `assistant_prefill` suppression).
+  - Optional Transparent Tag Alias (`<prisma_plan>`) for reverse proxies that strip `*cot*` / `*think*` tags.
+  - Optional `Concise Fragment Mode` to prevent prose drafting inside CoT.
+  - `Measured <fresh_turn>` anti-repetition scanner (JS-powered, 0 API cost).
+  - Thinker Diagnostics panel detecting preset conflicts (e.g. trailing `role: "assistant"` protocols or overlapping Thinkers).
+- **Continuity v2**:
+  - 3-Layer Auto-Anchor Timeline Bootstrapper (Chat + Character Card + Lorebook scanner + One-Shot AI Context Inference).
+  - Daily Outfit Decay (unpinned outfits expire naturally across days instead of locking yesterday's clothes) + per-character **📌 Pin Outfit** lock.
+  - Slot Exclusivity Conflict Resolver (prevents simultaneous `held` + `removed` contradictions).
+  - Era Guard hint (1-line historical era reminder) and Dual-Calendar (`ค.ศ.` / `พ.ศ.`) support.
+  - Incremental Swipe-Aware State Snapshots.
+- **Native Card Renderer + Shared CSS**: Replaces 30+ heavy regex `<style>` injections and `<iframe>` cards with one theme-synced stylesheet and interactive widgets (`BAG_UI`, `LIVE`, `Prisma Mind` Drawer).
+- **Scene Director Tab**: Stagnation detector + One-Shot Quick-Steer beats.
+- **Depth Prompt Slimmer**: Strips old UI tags and CoT blocks from outgoing prompts while keeping cards visible in chat.
+- **Security Hardening**: API keys are stored strictly locally (never exported in preset/config backups); `public/assets/aistudio/` added to `.gitignore`.
+
+### Fixed
+- Fixed `cotNormalize` `close-eof` bug that swallowed entire Thai RP prose inside `<prisma_cot>` when reverse proxies stripped `assistant_prefill`.
+- Fixed mobile top-bar occlusion caused by oversized Watchdog warning banners.
+- Removed `setInterval` polling loops (2.5s / 4s) in favor of pure SillyTavern event hooks.

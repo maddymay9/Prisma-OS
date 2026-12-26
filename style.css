@@ -1,0 +1,7 @@
+/* ==========================================================================
+   PRISMA OS v3.0 — Entry Stylesheet (Zero-Build Native SillyTavern Extension)
+   Loaded ONCE by SillyTavern via manifest.json — zero per-message <style> bloat.
+   ========================================================================== */
+@import "./styles/tokens.css";
+@import "./styles/shell.css";
+@import "./styles/cards.css";

@@ -1,0 +1,593 @@
+/* ==========================================================================
+   PRISMA OS v3.0 — Bespoke Native RP Cards & Prisma Mind Drawer
+   ONE shared stylesheet for ALL 23 Prisma Luminary card types.
+   Zero <style> duplication. Zero <iframe> lag. Theme-harmonized yet iconic!
+   ========================================================================== */
+
+.plm-card-wrap {
+  contain: content;
+  font-family: var(--plm-font-sans);
+  color: var(--plm-text);
+  margin: 12px 0;
+  line-height: 1.55;
+}
+
+/* ── 1. Prisma Mind (Collapsible CoT / Thinker Drawer) ── */
+.plm-mind {
+  contain: content;
+  margin: 0 0 12px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--plm-acc) 8%, var(--plm-s1)), var(--plm-s1));
+  border: 1px solid color-mix(in srgb, var(--plm-acc) 26%, var(--plm-line2));
+  box-shadow: inset 0 1px 0 var(--plm-inset);
+  overflow: hidden;
+  font-family: var(--plm-font-sans);
+}
+.plm-mind > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--plm-text);
+  user-select: none;
+  transition: background 0.15s;
+}
+.plm-mind > summary::-webkit-details-marker { display: none; }
+.plm-mind > summary:hover { background: var(--plm-acc-g); }
+.plm-mind-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--plm-acc-g);
+  color: var(--plm-acc);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.plm-mind-meta {
+  margin-left: auto;
+  font: 600 10.5px/1 var(--plm-font-mono);
+  color: var(--plm-mute);
+  background: var(--plm-s2);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.plm-mind-body {
+  padding: 11px 14px 14px;
+  border-top: 1px solid var(--plm-line);
+  max-height: var(--plm-cot-maxh, 52vh);
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--plm-mute);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.plm-mind-phase {
+  color: var(--plm-acc);
+  font-weight: 700;
+  font-family: var(--plm-font-mono);
+  font-size: 11px;
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--plm-acc-g);
+}
+.plm-mind-phase:first-child { margin-top: 0; }
+
+/* ── 2. Location & Scene Cards ([LOC], [LOCS], [MOVE]) ── */
+.plm-loc-card {
+  position: relative;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--plm-acc) 10%, var(--plm-s1)), var(--plm-s1) 65%);
+  border: 1px solid color-mix(in srgb, var(--plm-acc) 30%, var(--plm-line2));
+  border-radius: 15px;
+  padding: 14px 16px;
+  box-shadow: inset 0 1px 0 var(--plm-inset), 0 8px 22px -12px var(--plm-shadow);
+  overflow: hidden;
+}
+.plm-loc-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--plm-grad);
+  opacity: 0.85;
+}
+.plm-loc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.plm-loc-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--plm-acc);
+  margin-bottom: 3px;
+}
+.plm-loc-place { font-size: 15.5px; font-weight: 800; color: var(--plm-text); letter-spacing: -0.01em; }
+.plm-loc-sub { font-size: 12px; color: var(--plm-mute); margin-top: 2px; }
+.plm-loc-time {
+  font: 700 11.5px/1.2 var(--plm-font-mono);
+  color: var(--plm-acc);
+  background: var(--plm-acc-g);
+  border: 1px solid color-mix(in srgb, var(--plm-acc) 32%, transparent);
+  border-radius: 9px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.plm-loc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-top: 11px;
+}
+.plm-loc-cell {
+  background: color-mix(in srgb, var(--plm-s2) 85%, transparent);
+  border: 1px solid var(--plm-line);
+  border-radius: 10px;
+  padding: 8px 11px;
+}
+.plm-loc-cell small { display: block; font-size: 10.5px; color: var(--plm-dim); margin-bottom: 2px; font-weight: 600; }
+.plm-loc-cell span { font-size: 12.5px; font-weight: 600; color: var(--plm-text); font-variant-numeric: tabular-nums; }
+.plm-loc-cast {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--plm-line);
+  font-size: 11.5px;
+  color: var(--plm-mute);
+}
+.plm-cast-tag {
+  background: var(--plm-s2);
+  border: 1px solid var(--plm-line);
+  color: var(--plm-text);
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.plm-move-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--plm-acc-g), var(--plm-s1));
+  border: 1px solid color-mix(in srgb, var(--plm-acc) 35%, var(--plm-line));
+  font-size: 12.5px;
+}
+.plm-move-strip strong { color: var(--plm-acc); font-weight: 700; }
+
+/* ── 3. Inner Thought Cards ([MIND_W], [MIND_M], [MIND_F], [MIND_C], [MIND_T]) ── */
+.plm-thought-card {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--plm-acc2) 9%, var(--plm-s1)), var(--plm-s1) 60%);
+  border: 1px solid color-mix(in srgb, var(--plm-acc2) 28%, var(--plm-line2));
+  border-radius: 14px;
+  padding: 13px 15px;
+  box-shadow: inset 0 1px 0 var(--plm-inset), 0 8px 22px -14px var(--plm-shadow);
+}
+.plm-thought-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--plm-mute);
+  margin-bottom: 9px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--plm-line);
+}
+.plm-thought-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  color: var(--plm-text);
+}
+.plm-thought-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--plm-acc2);
+  background: color-mix(in srgb, var(--plm-acc2) 15%, transparent);
+  padding: 3px 8px;
+  border-radius: 99px;
+}
+.plm-thought-body { font-size: 13.5px; color: var(--plm-text); line-height: 1.7; }
+.plm-whisper-quote {
+  font-style: italic;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--plm-acc2) 8%, var(--plm-bg));
+  border: 1px dashed color-mix(in srgb, var(--plm-acc2) 30%, var(--plm-line));
+}
+.plm-mask-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.plm-mask-col {
+  background: var(--plm-s2);
+  border: 1px solid var(--plm-line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.plm-mask-col.truth {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--plm-acc2) 14%, var(--plm-s2)), var(--plm-s2));
+  border-color: color-mix(in srgb, var(--plm-acc2) 38%, var(--plm-line));
+}
+.plm-mask-col small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--plm-mute);
+  margin-bottom: 5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.plm-mask-col.truth small { color: var(--plm-acc2); }
+
+.plm-voice-row {
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: var(--plm-s2);
+  border: 1px solid var(--plm-line);
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.plm-voice-row b {
+  display: inline-block;
+  color: var(--plm-acc2);
+  background: color-mix(in srgb, var(--plm-acc2) 14%, transparent);
+  padding: 2px 7px;
+  border-radius: 6px;
+  margin-right: 7px;
+  font-size: 11.5px;
+}
+.plm-draft-box {
+  background: var(--plm-bg);
+  border: 1px solid var(--plm-line2);
+  border-radius: 11px;
+  padding: 10px 12px;
+}
+.plm-draft-del { text-decoration: line-through; color: var(--plm-mute); opacity: 0.72; font-size: 12.5px; }
+.plm-draft-sent {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--plm-line2);
+  color: var(--plm-text);
+  font-weight: 500;
+}
+
+/* ── 4. Iconic Media Cards (NEWS, BANK, SOCIAL, REV, WEAR, CUT, EDIT, RECAP) ── */
+.plm-media-card {
+  background: var(--plm-s1);
+  border: 1px solid var(--plm-line2);
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 var(--plm-inset), 0 8px 22px -12px var(--plm-shadow);
+}
+.plm-media-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--plm-s2);
+  border-bottom: 1px solid var(--plm-line);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.plm-media-body { padding: 13px 14px; font-size: 13px; line-height: 1.65; }
+.plm-media-foot {
+  padding: 9px 14px;
+  border-top: 1px solid var(--plm-line);
+  font-size: 11.5px;
+  color: var(--plm-mute);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* NEWS: Editorial Newspaper Masthead */
+.plm-news-card .plm-media-hd {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--plm-err) 22%, var(--plm-s2)), var(--plm-s2));
+  border-bottom: 2px solid color-mix(in srgb, var(--plm-err) 55%, var(--plm-line));
+}
+.plm-news-badge {
+  background: var(--plm-err);
+  color: #fff;
+  font: 800 10px/1 var(--plm-font-mono);
+  padding: 4px 7px;
+  border-radius: 5px;
+  letter-spacing: 0.06em;
+}
+.plm-news-hl {
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.38;
+  margin-bottom: 7px;
+  color: var(--plm-text);
+}
+
+/* BANK: Authentic Thai e-Slip Receipt */
+.plm-bank-card {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--plm-ok) 12%, var(--plm-s1)), var(--plm-s1) 48%);
+  border-color: color-mix(in srgb, var(--plm-ok) 36%, var(--plm-line2));
+}
+.plm-bank-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--plm-ok);
+  color: var(--plm-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+}
+.plm-bank-amt {
+  font: 800 24px/1.2 var(--plm-font-mono);
+  color: var(--plm-ok);
+  margin: 8px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.plm-bank-sep {
+  border: none;
+  border-top: 1px dashed var(--plm-line2);
+  margin: 10px 0;
+}
+
+/* SOCIAL & GC: Authentic Avatar + Bubbles */
+.plm-social-hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--plm-line);
+  background: var(--plm-s2);
+}
+.plm-ava {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--plm-grad);
+  color: var(--plm-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.plm-social-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--plm-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+/* CUT & EDIT: Cinema Filmstrip */
+.plm-film-card {
+  background: var(--plm-bg);
+  border: 1px solid var(--plm-line2);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.plm-film-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 13px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--plm-s2),
+    var(--plm-s2) 8px,
+    var(--plm-s3) 8px,
+    var(--plm-s3) 16px
+  );
+  border-bottom: 1px solid var(--plm-line2);
+  font: 700 11px/1 var(--plm-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.plm-film-bar span {
+  background: var(--plm-bg);
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: var(--plm-acc);
+}
+
+/* ── 5. Audience Rooms ([LIVE], [WP], [PT], [GC]) ── */
+.plm-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #e1394e;
+  color: #fff;
+  font: 800 10px/1 var(--plm-font-mono);
+  padding: 4px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.06em;
+}
+.plm-pt-card .plm-media-hd {
+  background: linear-gradient(90deg, #2b275a, #3a3475);
+  color: #f3f1ff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.plm-pt-card .plm-media-hd .plm-meta { color: #cbc4ff; }
+.plm-wp-card .plm-media-hd {
+  background: linear-gradient(90deg, color-mix(in srgb, #ff6a2b 24%, var(--plm-s2)), var(--plm-s2));
+  border-bottom: 1px solid color-mix(in srgb, #ff6a2b 42%, var(--plm-line));
+}
+
+.plm-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 290px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.plm-feed-msg {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--plm-s2);
+  border: 1px solid var(--plm-line);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.plm-feed-msg b { color: var(--plm-acc); margin-right: 6px; }
+.plm-feed-msg.superchat {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--plm-warn) 24%, var(--plm-s2)), color-mix(in srgb, var(--plm-warn) 10%, var(--plm-s2)));
+  border: 1px solid color-mix(in srgb, var(--plm-warn) 55%, transparent);
+}
+.plm-feed-msg.superchat b { color: var(--plm-warn); }
+.plm-feed-msg.deleted { opacity: 0.52; font-style: italic; text-decoration: line-through; }
+
+/* Interactive Live Poll */
+.plm-poll {
+  margin-top: 10px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: var(--plm-bg);
+  border: 1px solid var(--plm-line2);
+}
+.plm-poll-q { font-size: 12.5px; font-weight: 700; margin-bottom: 8px; }
+.plm-poll-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 11px;
+  margin-top: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--plm-line);
+  background: var(--plm-s1);
+  color: var(--plm-text);
+  font: 500 12px/1.3 var(--plm-font-sans);
+  cursor: pointer;
+  overflow: hidden;
+  text-align: left;
+  transition: border-color 0.15s;
+}
+.plm-poll-opt:hover { border-color: var(--plm-acc); }
+.plm-poll-opt.voted { border-color: var(--plm-acc); font-weight: 700; }
+.plm-poll-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--plm-acc-g);
+  pointer-events: none;
+  transition: width 0.25s var(--plm-ease);
+}
+.plm-poll-opt span { position: relative; z-index: 1; }
+
+/* ── 6. Interactive Bag / Inventory ([BAG_UI]) & Relationship ([REL_WEB], [REL_CARD]) ── */
+.plm-bag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.plm-bag-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: linear-gradient(155deg, var(--plm-s2), var(--plm-bg));
+  border: 1px solid var(--plm-line2);
+  text-align: left;
+  color: var(--plm-text);
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.12s, box-shadow 0.15s;
+}
+.plm-bag-item:hover {
+  border-color: var(--plm-acc);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -8px var(--plm-glow);
+}
+.plm-bag-item b { font-size: 12.5px; }
+.plm-bag-item span { font-size: 11px; color: var(--plm-mute); line-height: 1.4; }
+.plm-bag-item em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--plm-acc);
+  margin-top: 3px;
+}
+
+.plm-rel-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--plm-s2);
+  border: 1px solid var(--plm-line);
+  margin-top: 7px;
+}
+.plm-rel-top { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
+.plm-rel-bar { height: 6px; border-radius: 99px; background: var(--plm-s3); overflow: hidden; }
+.plm-rel-fill { height: 100%; background: var(--plm-grad); border-radius: 99px; }
+
+/* ── 7. Quick-Steer Director Strip ── */
+#plm-steer-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 8px;
+  font-family: var(--plm-font-sans);
+}
+#plm-steer-bar::-webkit-scrollbar { display: none; }
+.plm-steer-chip {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--plm-line2);
+  background: var(--plm-s1);
+  color: var(--plm-mute);
+  font: 600 11.5px/1 var(--plm-font-sans);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.plm-steer-chip:hover, .plm-steer-chip.armed {
+  color: var(--plm-text);
+  border-color: var(--plm-acc);
+  background: var(--plm-acc-g);
+}

@@ -1,0 +1,6 @@
+{
+  "name": "PRISMA OS · SillyTavern Extension",
+  "description": "Standalone Zero-Build SillyTavern Extension for Prisma Luminary — Native UI Card Renderer, Proxy-Safe Smart Cognition v2, Continuity v2 with Auto-Anchor & Daily Outfit Decay, and Scene Director.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

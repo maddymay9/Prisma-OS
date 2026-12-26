@@ -1,0 +1,272 @@
+/* ==========================================================================
+   PRISMA OS v3.0 — Design Tokens (7 Curated Themes × 4 UI Styles)
+   Applied on :root[data-plm-theme] so Shell, Dock, Island & Native RP Cards
+   all harmonize instantaneously with zero inline style duplication.
+   ========================================================================== */
+
+:root {
+  --plm-font-sans: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+  --plm-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --plm-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Default: Obsidian */
+  --plm-bg: #0c0c10;
+  --plm-s1: #14141b;
+  --plm-s2: #1c1c26;
+  --plm-s3: #262634;
+  --plm-line: rgba(255, 255, 255, 0.075);
+  --plm-line2: rgba(255, 255, 255, 0.14);
+  --plm-inset: rgba(255, 255, 255, 0.055);
+  --plm-text: #f3f2f8;
+  --plm-mute: #9e9cb0;
+  --plm-dim: #6c6a7d;
+  --plm-acc: #c9a7ff;
+  --plm-acc2: #f4a4c4;
+  --plm-acc-g: rgba(201, 167, 255, 0.14);
+  --plm-glow: rgba(201, 167, 255, 0.18);
+  --plm-grad: linear-gradient(135deg, var(--plm-acc), var(--plm-acc2));
+  --plm-ok: #5dd39e;
+  --plm-warn: #f6bd60;
+  --plm-err: #f27474;
+  --plm-scrim: rgba(5, 5, 10, 0.68);
+  --plm-shadow: rgba(0, 0, 0, 0.52);
+  --plm-r-sheet: 22px;
+  --plm-r-card: 14px;
+  --plm-r-ctl: 10px;
+}
+
+/* ── 7 Curated Themes ── */
+:root[data-plm-theme="obsidian"] {
+  --plm-bg: #0c0c10;
+  --plm-s1: #14141b;
+  --plm-s2: #1c1c26;
+  --plm-s3: #262634;
+  --plm-line: rgba(255, 255, 255, 0.075);
+  --plm-line2: rgba(255, 255, 255, 0.14);
+  --plm-inset: rgba(255, 255, 255, 0.055);
+  --plm-text: #f3f2f8;
+  --plm-mute: #9e9cb0;
+  --plm-dim: #6c6a7d;
+  --plm-acc: #c9a7ff;
+  --plm-acc2: #f4a4c4;
+  --plm-acc-g: rgba(201, 167, 255, 0.14);
+  --plm-glow: rgba(201, 167, 255, 0.18);
+  --plm-scrim: rgba(5, 5, 10, 0.68);
+  --plm-shadow: rgba(0, 0, 0, 0.54);
+}
+
+:root[data-plm-theme="midnight"] {
+  --plm-bg: #080d1b;
+  --plm-s1: #10172b;
+  --plm-s2: #17213c;
+  --plm-s3: #212e52;
+  --plm-line: rgba(155, 185, 255, 0.10);
+  --plm-line2: rgba(155, 185, 255, 0.19);
+  --plm-inset: rgba(180, 205, 255, 0.06);
+  --plm-text: #eaf0ff;
+  --plm-mute: #92a2c7;
+  --plm-dim: #627196;
+  --plm-acc: #8ab4ff;
+  --plm-acc2: #f0a6ca;
+  --plm-acc-g: rgba(138, 180, 255, 0.15);
+  --plm-glow: rgba(138, 180, 255, 0.20);
+  --plm-scrim: rgba(4, 8, 18, 0.70);
+  --plm-shadow: rgba(2, 6, 18, 0.58);
+}
+
+:root[data-plm-theme="sakura"] {
+  --plm-bg: #fff5f8;
+  --plm-s1: #ffffff;
+  --plm-s2: #fdebf1;
+  --plm-s3: #f7dae5;
+  --plm-line: rgba(150, 72, 102, 0.12);
+  --plm-line2: rgba(150, 72, 102, 0.22);
+  --plm-inset: rgba(255, 255, 255, 0.90);
+  --plm-text: #442f39;
+  --plm-mute: #886575;
+  --plm-dim: #ad8a9a;
+  --plm-acc: #d65183;
+  --plm-acc2: #8f62c7;
+  --plm-ok: #1d8759;
+  --plm-warn: #be7212;
+  --plm-err: #c93b48;
+  --plm-acc-g: rgba(214, 81, 131, 0.11);
+  --plm-glow: rgba(214, 81, 131, 0.15);
+  --plm-scrim: rgba(78, 34, 52, 0.36);
+  --plm-shadow: rgba(145, 75, 105, 0.18);
+}
+
+:root[data-plm-theme="lavender"] {
+  --plm-bg: #110d1b;
+  --plm-s1: #191427;
+  --plm-s2: #221b35;
+  --plm-s3: #2d2446;
+  --plm-line: rgba(205, 185, 255, 0.09);
+  --plm-line2: rgba(205, 185, 255, 0.18);
+  --plm-inset: rgba(220, 200, 255, 0.06);
+  --plm-text: #f0ecfb;
+  --plm-mute: #a198bf;
+  --plm-dim: #6f668f;
+  --plm-acc: #bda4ff;
+  --plm-acc2: #ff9ec7;
+  --plm-acc-g: rgba(189, 164, 255, 0.15);
+  --plm-glow: rgba(189, 164, 255, 0.20);
+  --plm-scrim: rgba(9, 6, 17, 0.68);
+  --plm-shadow: rgba(5, 3, 13, 0.56);
+}
+
+:root[data-plm-theme="mocha"] {
+  --plm-bg: #130f0d;
+  --plm-s1: #1c1613;
+  --plm-s2: #261e19;
+  --plm-s3: #332821;
+  --plm-line: rgba(255, 228, 198, 0.085);
+  --plm-line2: rgba(255, 228, 198, 0.16);
+  --plm-inset: rgba(255, 232, 205, 0.055);
+  --plm-text: #f3e8dc;
+  --plm-mute: #a89687;
+  --plm-dim: #77675a;
+  --plm-acc: #dfa976;
+  --plm-acc2: #cf8274;
+  --plm-acc-g: rgba(223, 169, 118, 0.15);
+  --plm-glow: rgba(223, 169, 118, 0.19);
+  --plm-scrim: rgba(10, 7, 5, 0.68);
+  --plm-shadow: rgba(0, 0, 0, 0.55);
+}
+
+:root[data-plm-theme="forest"] {
+  --plm-bg: #0a110e;
+  --plm-s1: #111b16;
+  --plm-s2: #17251f;
+  --plm-s3: #20332b;
+  --plm-line: rgba(195, 255, 220, 0.085);
+  --plm-line2: rgba(195, 255, 220, 0.15);
+  --plm-inset: rgba(205, 255, 225, 0.055);
+  --plm-text: #e8f1eb;
+  --plm-mute: #91aa9b;
+  --plm-dim: #60796b;
+  --plm-acc: #97d98b;
+  --plm-acc2: #dfc878;
+  --plm-acc-g: rgba(151, 217, 139, 0.14);
+  --plm-glow: rgba(151, 217, 139, 0.18);
+  --plm-scrim: rgba(4, 9, 6, 0.68);
+  --plm-shadow: rgba(0, 0, 0, 0.54);
+}
+
+:root[data-plm-theme="paper"] {
+  --plm-bg: #f4f1ea;
+  --plm-s1: #ffffff;
+  --plm-s2: #ece8de;
+  --plm-s3: #e1dcd0;
+  --plm-line: rgba(42, 36, 26, 0.10);
+  --plm-line2: rgba(42, 36, 26, 0.20);
+  --plm-inset: rgba(255, 255, 255, 0.92);
+  --plm-text: #24211b;
+  --plm-mute: #6d6759;
+  --plm-dim: #958e7f;
+  --plm-acc: #2a7867;
+  --plm-acc2: #b85f3e;
+  --plm-ok: #1d7955;
+  --plm-warn: #b0680d;
+  --plm-err: #ba3a3a;
+  --plm-acc-g: rgba(42, 120, 103, 0.11);
+  --plm-glow: rgba(42, 120, 103, 0.14);
+  --plm-scrim: rgba(28, 24, 16, 0.38);
+  --plm-shadow: rgba(58, 48, 28, 0.18);
+}
+
+:root[data-plm-theme="crimson"] {
+  --plm-bg: #13090d;
+  --plm-s1: #1d0e14;
+  --plm-s2: #28141d;
+  --plm-s3: #361b27;
+  --plm-line: rgba(255, 190, 210, 0.09);
+  --plm-line2: rgba(255, 190, 210, 0.18);
+  --plm-inset: rgba(255, 210, 225, 0.055);
+  --plm-text: #f7eaee;
+  --plm-mute: #b58d9b;
+  --plm-dim: #7f5d69;
+  --plm-acc: #eb6d8d;
+  --plm-acc2: #e6b87d;
+  --plm-acc-g: rgba(235, 109, 141, 0.16);
+  --plm-glow: rgba(235, 109, 141, 0.22);
+  --plm-scrim: rgba(12, 4, 7, 0.72);
+  --plm-shadow: rgba(0, 0, 0, 0.58);
+}
+
+:root[data-plm-theme="aurora"] {
+  --plm-bg: #071217;
+  --plm-s1: #0d1c24;
+  --plm-s2: #132833;
+  --plm-s3: #1b3644;
+  --plm-line: rgba(155, 235, 240, 0.09);
+  --plm-line2: rgba(155, 235, 240, 0.18);
+  --plm-inset: rgba(185, 245, 250, 0.06);
+  --plm-text: #e7f6f8;
+  --plm-mute: #88adb5;
+  --plm-dim: #567982;
+  --plm-acc: #5ce1c6;
+  --plm-acc2: #8ea8ff;
+  --plm-acc-g: rgba(92, 225, 198, 0.14);
+  --plm-glow: rgba(92, 225, 198, 0.20);
+  --plm-scrim: rgba(3, 10, 14, 0.70);
+  --plm-shadow: rgba(0, 8, 12, 0.56);
+}
+
+:root[data-plm-theme="porcelain"] {
+  --plm-bg: #f3f5fb;
+  --plm-s1: #ffffff;
+  --plm-s2: #e9edf7;
+  --plm-s3: #dce3f2;
+  --plm-line: rgba(36, 48, 86, 0.10);
+  --plm-line2: rgba(36, 48, 86, 0.20);
+  --plm-inset: rgba(255, 255, 255, 0.95);
+  --plm-text: #1c2235;
+  --plm-mute: #5f6985;
+  --plm-dim: #8a94b0;
+  --plm-acc: #4f6cf0;
+  --plm-acc2: #b85ee6;
+  --plm-ok: #1b8258;
+  --plm-warn: #ba6f0f;
+  --plm-err: #c73c46;
+  --plm-acc-g: rgba(79, 108, 240, 0.11);
+  --plm-glow: rgba(79, 108, 240, 0.16);
+  --plm-scrim: rgba(20, 26, 48, 0.36);
+  --plm-shadow: rgba(38, 48, 86, 0.16);
+}
+
+/* ── 4 UI Surface Style Variants ── */
+:root[data-plm-style="editorial"] {
+  --plm-r-sheet: 20px;
+  --plm-r-card: 13px;
+  --plm-r-ctl: 9px;
+}
+
+:root[data-plm-style="glass"] {
+  --plm-r-sheet: 24px;
+  --plm-r-card: 15px;
+  --plm-r-ctl: 11px;
+}
+
+:root[data-plm-style="soft"] {
+  --plm-r-sheet: 28px;
+  --plm-r-card: 18px;
+  --plm-r-ctl: 14px;
+}
+
+:root[data-plm-style="sharp"] {
+  --plm-r-sheet: 8px;
+  --plm-r-card: 5px;
+  --plm-r-ctl: 4px;
+}
+
+:root[data-plm-style="glass"] .plm-sheet {
+  background: color-mix(in srgb, var(--plm-bg) 76%, transparent);
+  -webkit-backdrop-filter: blur(var(--plm-glass-blur, 24px)) saturate(1.35);
+  backdrop-filter: blur(var(--plm-glass-blur, 24px)) saturate(1.35);
+  border-color: color-mix(in srgb, var(--plm-text) 16%, transparent);
+}
+
+:root[data-plm-style="glass"] :where(.plm-box, .plm-sec, .plm-row, .plm-in, .plm-sync, .plm-set, .plm-rt, .plm-cchar, .plm-mode-card) {
+  background: color-mix(in srgb, var(--plm-s1) 66%, transparent);
+}
