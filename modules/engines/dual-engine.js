@@ -297,8 +297,9 @@ export function onTurnReceivedForEngine(mid) {
 }
 
 /* ── Legacy Prisma Card Regex Auto-Migration Helper (1-Click Disable / Restore) ── */
+const PROMPT_CLEAN_ONLY_RE = /^PL-CLEAN\s+(?!พับ\s*<prisma_cot>)/i;
 const LEGACY_PRISMA_RE = new RegExp(
-  `(?:\\[(?:${ALL_TAGS.join('|')})|\\b(?:${ALL_TAGS.join('|')})\\b|prisma[\\s_-]*(?:cot|luminary|card|ui|mind)|⚡S)`,
+  `(?:^(?:PL-TAG|PL-MIND|PL-MEDIA|PL-ROOM|PL-GADGET|PL-ROW|PL-CLOSE)|PL-CLEAN\\s+พับ\\s*<prisma_cot>|\\[(?:${ALL_TAGS.join('|')})|\\b(?:${ALL_TAGS.join('|')})\\b|prisma[\\s_-]*(?:cot|luminary|card|ui|mind))`,
   'i'
 );
 
@@ -311,6 +312,9 @@ export function scanLegacyPrismaRegexes() {
   for (const item of rawList) {
     const s = item.ref;
     const name = String(s.scriptName || s.name || s.id || 'Unnamed Regex');
+    // Never disable token-saving prompt-cleaning PL-CLEAN scripts
+    if (PROMPT_CLEAN_ONLY_RE.test(name)) continue;
+
     const find = String(s.findRegex || '');
     const matchText = `${name}\n${find}`;
     if (!LEGACY_PRISMA_RE.test(matchText)) continue;

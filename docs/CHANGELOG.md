@@ -1,5 +1,16 @@
 # Changelog — PRISMA OS
 
+## [3.0.4] — Clean Upgraded Presets (`v18.8`) & Built-In Preset Migrator
+### Added
+- **Clean Upgraded Presets (Zero API Keys Verified)**:
+  - `public/presets/PRISMA_LUMINARY_v18_8_Clean.json` (Recommended): Removed 212 KB legacy Tavern Helper script + embedded API key, cleared `assistant_prefill`, fixed `fn-core-jailbreak` (`assistant` → `system`), upgraded `pl-cot-start-lock` to Proxy-Safe Depth-0 `role: "user"` + concise-notes guard, synced 23 `prompts[].enabled` flags with `prompt_order`, and preserved all 12 Thinkers, hierarchy dividers, and all 50 Regex scripts + `baibaiToolkit` groups.
+  - `public/presets/PRISMA_LUMINARY_v18_8_NativeOnly.json`: Same clean upgrade with 32 legacy display/card Regex scripts pre-disabled while keeping all 8 token-saving `PL-CLEAN` scripts active.
+- **Built-In Client-Side Preset Migrator (`modules/engines/preset-migrator.js`)**:
+  - Accessible in both PRISMA OS Settings (`ธีม & ระบบ`) and the Sandbox header (`⬇ Preset v18.8`), allowing 1-click migration of the active SillyTavern preset or any uploaded `.json` file locally with deep API-key sanitization.
+
+### Fixed
+- Refined `scanLegacyPrismaRegexes()` in `modules/engines/dual-engine.js` to match all real `PL-TAG`, `PL-MIND`, `PL-MEDIA`, `PL-ROOM`, `PL-GADGET`, `PL-ROW`, `PL-CLOSE`, and CoT drawer regexes while explicitly protecting token-saving `PL-CLEAN` prompt-slimming scripts.
+
 ## [3.0.3] — Iconic Bespoke Native Cards & 1-Tap Native vs Classic Regex Switcher
 ### Added
 - **Unified 1-Tap Card Render Mode Switcher (Routing Tab)**:

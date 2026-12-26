@@ -4,8 +4,9 @@
  */
 
 import { DEFAULT_CONFIG, STYLES, THEMES, VERSION } from '../../core/constants.js';
-import { getConfig, saveConfig } from '../../core/st-bridge.js';
+import { getActivePreset, getConfig, saveConfig } from '../../core/st-bridge.js';
 import { clone, deepMerge, esc } from '../../core/utils.js';
+import { downloadJsonFile, upgradePrismaPreset } from '../../engines/preset-migrator.js';
 import { DOCK_ICONS } from '../shell.js';
 
 const QUICK_ACCENTS = [
@@ -233,6 +234,28 @@ export function renderSettingsTab(container, ui) {
 
     <div class="plm-box">
       <div class="plm-box-hd">
+        <div class="plm-box-title">อัปเกรด &amp; ทำความสะอาดไฟล์พรีเซ็ต (Preset Migrator → v18.8)</div>
+        <span class="plm-ver-tag">ปลอด API Key</span>
+      </div>
+      <div class="plm-meta" style="margin-bottom:10px;line-height:1.5">
+        ถอดสคริปต์ Tavern Helper เก่าที่ชนกันออก + ลบ API Key ที่แฝงอยู่ + เคลียร์ <code>assistant_prefill</code> + แก้ Role ที่ตีกับ Reverse Proxy + คง Thinker ทั้ง 12 ตัวและ Regex เดิมครบ 100%
+      </div>
+      <div class="plm-row" style="margin-bottom:10px">
+        <div class="plm-row-tx">
+          <b>ปิด Regex การ์ดเดิมไว้ล่วงหน้าในไฟล์ที่ส่งออก</b>
+          <span>เปิดเฉพาะเมื่ออยากได้ไฟล์เบาสุดสำหรับโหมดการ์ดใหม่ PRISMA OS ล้วน (ถ้าปิดไว้ จะสลับโหมดใน Routing ได้ทั้งคู่)</span>
+        </div>
+        <div class="plm-sw" id="plm-mig-off-rx" data-on="0"></div>
+      </div>
+      <div class="plm-toolbar">
+        <button class="plm-btn acc" data-act="mig-active">อัปเกรดพรีเซ็ตที่ใช้อยู่แล้วดาวน์โหลด</button>
+        <button class="plm-btn" data-act="mig-file">เลือกไฟล์ .json มาอัปเกรด</button>
+        <input type="file" id="plm-mig-file-in" accept=".json,application/json" style="display:none" />
+      </div>
+    </div>
+
+    <div class="plm-box">
+      <div class="plm-box-hd">
         <div class="plm-box-title">สำรอง &amp; กู้คืนการตั้งค่า (ปลอด API Key)</div>
         <span class="plm-ver-tag">v${VERSION}</span>
       </div>
@@ -394,6 +417,71 @@ export function renderSettingsTab(container, ui) {
       ui.applyTheme();
       renderSettingsTab(container, ui);
     });
+  });
+
+  /* ── Preset Migrator & Cleaner ── */
+  const migOffSw = container.querySelector('#plm-mig-off-rx');
+  migOffSw?.addEventListener('click', () => {
+    const next = migOffSw.getAttribute('data-on') !== '1';
+    migOffSw.setAttribute('data-on', next ? '1' : '0');
+    migOffSw.classList.toggle('on', next);
+  });
+
+  const runPresetUpgrade = (rawObj, baseName) => {
+    const disableCardRegexes = migOffSw?.getAttribute('data-on') === '1';
+    const { upgraded, report } = upgradePrismaPreset(rawObj, { disableCardRegexes });
+    const cleanBase = String(baseName || 'PRISMA_LUMINARY')
+      .replace(/\.json$/i, '')
+      .replace(/_v18_7.*$/i, '')
+      .replace(/\s+/g, '_');
+    const outName = `${cleanBase}_v18_8_${disableCardRegexes ? 'NativeOnly' : 'Clean'}.json`;
+    downloadJsonFile(upgraded, outName);
+
+    const lines = [
+      `• ถอดสคริปต์ Tavern Helper เก่า: <b>${report.removedTavernScripts.length}</b> รายการ (ลดขนาด ${(report.savedBytes / 1024).toFixed(1)} KB)`,
+      `• สแกนและล้าง API Key ที่แฝงอยู่: <b>${report.secretsRedacted === 0 ? 'สะอาด 0 คีย์' : `ลบออก ${report.secretsRedacted} จุด`}</b>`,
+      `• เคลียร์ assistant_prefill ที่ตีกับ Proxy: <b>${report.clearedPrefill ? 'ล้างแล้ว' : 'สะอาดอยู่แล้ว'}</b>`,
+      `• แก้ fn-core-jailbreak (assistant → system): <b>${report.fixedJailbreakRole ? 'แก้แล้ว' : 'ปกติ'}</b>`,
+      `• อัปเกรด Final Output Contract (Depth 0 User): <b>${report.upgradedOutputContract ? 'อัปเกรดแล้ว' : 'ไม่พบ'}</b>`,
+      `• ซิงก์สถานะเปิด/ปิดกับ prompt_order: <b>${report.syncedEnabledFlags}</b> รายการ`,
+      `• เก็บ Thinker ครบ <b>${report.thinkersPreserved}</b> ตัว และ Regex เดิมครบ <b>${report.totalRegexes}</b> รายการ${disableCardRegexes ? ` (ปิด Regex การ์ดล่วงหน้า ${report.cardRegexesDisabled} ตัว)` : ''}`,
+    ];
+    ui.openModal({
+      title: `อัปเกรดพรีเซ็ตสำเร็จ (${outName})`,
+      bodyHTML: `<div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.55">${lines.map((l) => `<div>${l}</div>`).join('')}</div>`,
+      confirmLabel: 'เรียบร้อย',
+      hideCancel: true,
+    });
+    ui.snack(`ดาวน์โหลด ${outName} แล้ว`, 'ok');
+  };
+
+  container.querySelector('[data-act="mig-active"]')?.addEventListener('click', () => {
+    const active = getActivePreset();
+    if (!active?.data) {
+      ui.snack('ไม่พบพรีเซ็ตที่เปิดใช้งานอยู่ใน SillyTavern', 'err');
+      return;
+    }
+    try {
+      runPresetUpgrade(active.data, active.name || 'PRISMA_LUMINARY');
+    } catch (err) {
+      ui.snack(`อัปเกรดไม่สำเร็จ: ${err.message}`, 'err');
+    }
+  });
+
+  const fileInput = container.querySelector('#plm-mig-file-in');
+  container.querySelector('[data-act="mig-file"]')?.addEventListener('click', () => fileInput?.click());
+  fileInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      runPresetUpgrade(parsed, file.name);
+    } catch (err) {
+      ui.snack(`อ่านไฟล์ไม่สำเร็จ: ${err.message}`, 'err');
+    } finally {
+      e.target.value = '';
+    }
   });
 
   /* ── Backup & Reset ── */

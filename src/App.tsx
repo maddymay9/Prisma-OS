@@ -15,6 +15,7 @@ import { handlePromptReady, processReceivedMessage } from '../modules/engines/co
 import { rebuildContinuity } from '../modules/engines/continuity.js';
 import { onDirectorMessageReceived } from '../modules/engines/director.js';
 import { onTurnReceivedForEngine, slimOutgoingPrompt } from '../modules/engines/dual-engine.js';
+import { downloadJsonFile, upgradePrismaPreset } from '../modules/engines/preset-migrator.js';
 import { renderFullMessageHTML } from '../modules/renderers/native-renderer.js';
 import {
   createSandboxCharacter,
@@ -39,8 +40,11 @@ export default function App() {
   const [messages, setMessages] = useState<SandboxMessage[]>(() => createSandboxMessages());
   const [draft, setDraft] = useState('');
   const [payloadPreview, setPayloadPreview] = useState<string | null>(null);
+  const [presetDrawerOpen, setPresetDrawerOpen] = useState(false);
+  const [migratorMsg, setMigratorMsg] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState('เชื่อมต่อ Sandbox สำเร็จ · แตะปุ่ม Prisma ทางขวาหรือปุ่มด้านบนเพื่อเปิด PRISMA OS');
   const [renderTick, setRenderTick] = useState(0);
+  const presetFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const presetRef = useRef(createSandboxPreset());
   const legacyRegexRef = useRef(createSandboxLegacyRegexes());
@@ -231,6 +235,24 @@ ev: เข้าสู่เช้าวันที่ 4 ในพระนค�
     (window as any).PrismaOS?.open(tab);
   };
 
+  const handleCustomPresetFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const { upgraded, report } = upgradePrismaPreset(parsed, { disableCardRegexes: false });
+      const outName = `${file.name.replace(/\.json$/i, '').replace(/_v18_7.*$/i, '')}_v18_8_Clean.json`;
+      downloadJsonFile(upgraded, outName);
+      setMigratorMsg(
+        `อัปเกรด ${outName} สำเร็จ! ถอดสคริปต์เก่า ${report.removedTavernScripts.length} รายการ (ลด ${(report.savedBytes / 1024).toFixed(1)} KB) · ล้าง API Key สะอาด 100% · ซิงก์สถานะ ${report.syncedEnabledFlags} จุด`
+      );
+    } catch (err: any) {
+      setMigratorMsg(`ไม่สามารถอัปเกรดไฟล์ได้: ${err?.message || 'รูปแบบ JSON ไม่ถูกต้อง'}`);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   return (
     <div className="min-h-dvh flex flex-col" style={{ background: 'var(--plm-bg)', color: 'var(--plm-text)', fontFamily: 'var(--plm-font-sans)' }}>
       {/* Top SillyTavern-inspired Simulator Bar */}
@@ -258,11 +280,11 @@ ev: เข้าสู่เช้าวันที่ 4 ในพระนค�
           <button className="plm-btn sm acc" onClick={() => openOS('hub')}>
             เปิด PRISMA OS
           </button>
+          <button className="plm-btn sm" onClick={() => setPresetDrawerOpen((v) => !v)}>
+            ⬇ Preset v18.8
+          </button>
           <button className="plm-btn sm" onClick={() => openOS('routing')}>
             Routing
-          </button>
-          <button className="plm-btn sm" onClick={() => openOS('continuity')}>
-            Continuity
           </button>
           <button className="plm-btn sm" onClick={() => openOS('settings')}>
             ธีม &amp; Dock
@@ -290,6 +312,52 @@ ev: เข้าสู่เช้าวันที่ 4 ในพระนค�
           </button>
         </div>
       </div>
+
+      {/* Upgraded Clean Preset v18.8 Download & Custom Migrator Panel */}
+      {presetDrawerOpen && (
+        <div className="max-w-3xl w-full mx-auto px-4 pt-3">
+          <div className="plm-box">
+            <div className="plm-box-hd">
+              <div className="plm-box-title">ดาวน์โหลดพรีเซ็ตอัปเกรด PRISMA LUMINARY v18.8 (สะอาด · ปลอด API Key 100%)</div>
+              <button className="plm-btn sm" onClick={() => setPresetDrawerOpen(false)}>
+                ปิด
+              </button>
+            </div>
+            <div className="plm-meta" style={{ marginBottom: '10px', lineHeight: 1.55 }}>
+              ถอดสคริปต์เก่า Tavern Helper (212 KB + API Key ที่แฝงอยู่ออกแล้ว) · ล้าง <code>assistant_prefill</code> · แก้ <code>fn-core-jailbreak</code> เป็น system · อัปเกรด Final Output Contract เป็น Depth-0 User · ซิงก์สถานะ 23 จุด · คง Thinker ครบ 12 ตัว + Regex เดิมครบ 50 ตัว
+            </div>
+            <div className="plm-toolbar" style={{ marginBottom: '10px' }}>
+              <a
+                href="/presets/PRISMA_LUMINARY_v18_8_Clean.json"
+                download="PRISMA_LUMINARY_v18_8_Clean.json"
+                className="plm-btn acc"
+                style={{ textDecoration: 'none' }}
+              >
+                ⬇ ดาวน์โหลด v18.8 Clean (แนะนำ · สลับโหมดการ์ดใหม่/Regex เดิมได้)
+              </a>
+              <a
+                href="/presets/PRISMA_LUMINARY_v18_8_NativeOnly.json"
+                download="PRISMA_LUMINARY_v18_8_NativeOnly.json"
+                className="plm-btn"
+                style={{ textDecoration: 'none' }}
+              >
+                ⬇ ดาวน์โหลด v18.8 NativeOnly (ปิด Regex การ์ด 32 ตัวล่วงหน้า)
+              </a>
+              <button className="plm-btn" onClick={() => presetFileInputRef.current?.click()}>
+                อัปเกรดไฟล์ .json อื่น
+              </button>
+              <input
+                ref={presetFileInputRef}
+                type="file"
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                onChange={handleCustomPresetFile}
+              />
+            </div>
+            {migratorMsg && <div className="plm-diag-item ok">{migratorMsg}</div>}
+          </div>
+        </div>
+      )}
 
       {/* Optional Payload Inspector Banner */}
       {payloadPreview && (
