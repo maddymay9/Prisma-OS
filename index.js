@@ -63,19 +63,31 @@ export async function bootPrismaOS(options = {}) {
     }
   };
 
-  // 3) Re-hydrate card DOM on render / swipe / edit
+  // 3) Re-hydrate card DOM on render / swipe / edit (RAF-batched so bulk chat load never freezes ST!)
+  const _pendingRenderMids = new Set();
+  let _renderFlushRaf = 0;
   const onMessageRendered = (mid) => {
     if (typeof mid !== 'number') return;
-    const el = document.querySelector(`#chat .mes[mesid="${mid}"]`);
-    if (el) hydrateMessageElement(el, mid);
+    _pendingRenderMids.add(mid);
+    if (!_renderFlushRaf) {
+      _renderFlushRaf = requestAnimationFrame(() => {
+        _renderFlushRaf = 0;
+        const batch = [..._pendingRenderMids];
+        _pendingRenderMids.clear();
+        for (const id of batch) {
+          const el = document.querySelector(`#chat .mes[mesid="${id}"]`);
+          if (el) hydrateMessageElement(el, id);
+        }
+      });
+    }
   };
 
   const debouncedRebuild = debounce(async () => {
     await rebuildContinuity();
     analyzeStagnation();
-  }, 220);
+  }, 280);
 
-  const onChatChanged = async () => {
+  const onChatChanged = debounce(async () => {
     await scanPreset();
     backfillLibrary();
     await rebuildContinuity();
@@ -84,12 +96,12 @@ export async function bootPrismaOS(options = {}) {
     _ui?.refreshHeader();
     _ui?.refreshDockBadge();
     _ui?.refreshSteerBar(options.steerMount || null);
-  };
+  }, 260);
 
   const onPresetChanged = debounce(async () => {
     await scanPreset();
     _ui?.refreshHeader();
-  }, 180);
+  }, 240);
 
   if (eventSource && eventTypes) {
     bindSTEvent(eventSource, eventTypes.CHAT_COMPLETION_PROMPT_READY || 'chat_completion_prompt_ready', onPrompt);
@@ -108,14 +120,28 @@ export async function bootPrismaOS(options = {}) {
     bindSTEvent(eventSource, eventTypes.OAI_PRESET_CHANGED_AFTER || 'oai_preset_changed_after', onPresetChanged);
   }
 
-  // Initial sync
-  await scanPreset();
-  backfillLibrary();
-  await rebuildContinuity();
-  analyzeStagnation();
-  hydrateVisibleChat();
-  _ui.refreshHeader();
-  _ui.refreshDockBadge();
+  // Defer initial sync slightly so SillyTavern finishes painting first (zero startup lag!)
+  const scheduleInitialSync = () => {
+    const run = async () => {
+      try {
+        await scanPreset();
+        backfillLibrary();
+        await rebuildContinuity();
+        analyzeStagnation();
+        hydrateVisibleChat();
+        _ui?.refreshHeader();
+        _ui?.refreshDockBadge();
+      } catch (e) {
+        console.warn('[PRISMA OS] initial sync warning:', e);
+      }
+    };
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => run(), { timeout: 600 });
+    } else {
+      setTimeout(run, 160);
+    }
+  };
+  scheduleInitialSync();
 
   if (typeof window !== 'undefined') {
     window.PrismaOS = {

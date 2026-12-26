@@ -326,23 +326,26 @@ export async function rebuildContinuity() {
   let conflictsResolved = 0;
   let decayedOutfitsCount = 0;
 
+  const fallbackStart = Math.max(0, chat.length - 40);
   for (let mid = 0; mid < chat.length; mid++) {
     const m = chat[mid];
     if (!m || m.is_system || !m.mes) continue;
     const text = String(m.mes);
 
     let foundDelta = false;
-    DELTA_RE.lastIndex = 0;
-    let dm;
-    while ((dm = DELTA_RE.exec(text)) !== null) {
-      foundDelta = true;
-      deltaCount++;
-      lastDeltaMid = mid;
-      const d = parseDeltaBlock(dm[1]);
-      applyDelta(d, mid);
+    if (text.includes('⚡S')) {
+      DELTA_RE.lastIndex = 0;
+      let dm;
+      while ((dm = DELTA_RE.exec(text)) !== null) {
+        foundDelta = true;
+        deltaCount++;
+        lastDeltaMid = mid;
+        const d = parseDeltaBlock(dm[1]);
+        applyDelta(d, mid);
+      }
     }
 
-    if (!foundDelta) {
+    if (!foundDelta && mid >= fallbackStart && text.includes('[')) {
       const fb = parseFallbackTags(text);
       if (fb.t || fb.loc || fb.chars.length) {
         applyDelta({ ...fb, ev: [], plan: [], done: [] }, mid);
@@ -540,14 +543,21 @@ export function renderContinuityPrompt(st = _state) {
   return lines.join('\n');
 }
 
+let _lastSyncedPrompt = null;
+
 export function syncContinuityPrompt() {
   const cfg = getConfig();
   if (!cfg.continuity.on || !cfg.continuity.inject || !_state) {
-    setChatVar('PrismaState', '');
-    setExtPrompt(CST_PID, '', 1, 1, false, 0);
+    if (_lastSyncedPrompt !== '') {
+      _lastSyncedPrompt = '';
+      setChatVar('PrismaState', '');
+      setExtPrompt(CST_PID, '', 1, 1, false, 0);
+    }
     return;
   }
   const rendered = renderContinuityPrompt(_state);
+  if (rendered === _lastSyncedPrompt) return;
+  _lastSyncedPrompt = rendered;
   setChatVar('PrismaState', rendered);
   setExtPrompt(CST_PID, rendered, 1, 1, false, 0);
 }

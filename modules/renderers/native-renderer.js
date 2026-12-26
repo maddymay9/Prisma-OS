@@ -496,6 +496,7 @@ export function renderFullMessageHTML(rawText) {
 /**
  * Hydrate an existing SillyTavern message DOM element (`.mes[mesid="..."] .mes_text`).
  * When nativeRenderer is OFF (Legacy Regex mode), leaves SillyTavern's own Regex HTML untouched!
+ * Uses a fast substring pre-check + signature cache so unchanged messages cost ~0ms.
  */
 export function hydrateMessageElement(mesEl, mid) {
   const cfg = getConfig();
@@ -506,23 +507,63 @@ export function hydrateMessageElement(mesEl, mid) {
   const msg = chat[mid];
   if (!msg || msg.is_system || !msg.mes) return false;
 
-  const parsed = parseMessageTokens(msg.mes);
-  if (!parsed.cotBlocks.length && !parsed.tags.length) return false;
+  const raw = String(msg.mes);
+  // Ultra-fast skip for pure prose messages containing no Prisma tags or CoT blocks
+  if (!raw.includes('[') && !raw.includes('<prisma_') && !raw.includes('<think')) return false;
 
   const textEl = mesEl.querySelector?.('.mes_text') || mesEl;
   if (!textEl) return false;
 
+  const sig = `${raw.length}:${raw.slice(0, 64)}:${raw.slice(-64)}`;
+  if (textEl.dataset.prismaSig === sig && textEl.dataset.prismaHydrated === '1') return false;
+
+  const parsed = parseMessageTokens(raw);
+  if (!parsed.cotBlocks.length && !parsed.tags.length) {
+    textEl.dataset.prismaSig = sig;
+    return false;
+  }
+
   ensureCardDelegation();
-  textEl.innerHTML = renderFullMessageHTML(msg.mes);
+  textEl.innerHTML = renderFullMessageHTML(raw);
   textEl.dataset.prismaHydrated = '1';
+  textEl.dataset.prismaSig = sig;
   return true;
 }
 
+let _hydrateRafId = 0;
+
 export function hydrateVisibleChat() {
   if (typeof document === 'undefined') return;
-  const nodes = document.querySelectorAll('#chat .mes[mesid]');
-  nodes.forEach((node) => {
-    const mid = parseInt(node.getAttribute('mesid') || '-1', 10);
-    if (mid >= 0) hydrateMessageElement(node, mid);
-  });
+  const cfg = getConfig();
+  if (!cfg.routing.nativeRenderer) return;
+
+  if (_hydrateRafId) {
+    cancelAnimationFrame(_hydrateRafId);
+    _hydrateRafId = 0;
+  }
+
+  const nodes = Array.from(document.querySelectorAll('#chat .mes[mesid]'));
+  if (!nodes.length) return;
+
+  // Hydrate newest messages first in small non-blocking chunks (6 per frame) so ST never freezes!
+  nodes.reverse();
+  let cursor = 0;
+  const CHUNK = 6;
+
+  const pump = () => {
+    const end = Math.min(cursor + CHUNK, nodes.length);
+    for (; cursor < end; cursor++) {
+      const node = nodes[cursor];
+      if (!node.isConnected) continue;
+      const mid = parseInt(node.getAttribute('mesid') || '-1', 10);
+      if (mid >= 0) hydrateMessageElement(node, mid);
+    }
+    if (cursor < nodes.length) {
+      _hydrateRafId = requestAnimationFrame(pump);
+    } else {
+      _hydrateRafId = 0;
+    }
+  };
+
+  pump();
 }

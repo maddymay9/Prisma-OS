@@ -117,13 +117,18 @@ export function getChatMeta() {
   return m;
 }
 
+let _metaSaveTimer = null;
+
 export function saveChatMeta() {
-  const ctx = getSTContext();
-  if (ctx && typeof ctx.saveMetadata === 'function') {
-    ctx.saveMetadata();
-  } else if (_sandbox && typeof _sandbox.saveMetadata === 'function') {
-    _sandbox.saveMetadata();
-  }
+  clearTimeout(_metaSaveTimer);
+  _metaSaveTimer = setTimeout(() => {
+    const ctx = getSTContext();
+    if (ctx && typeof ctx.saveMetadata === 'function') {
+      ctx.saveMetadata();
+    } else if (_sandbox && typeof _sandbox.saveMetadata === 'function') {
+      _sandbox.saveMetadata();
+    }
+  }, 600);
 }
 
 export function getChatVar(name) {
@@ -140,6 +145,7 @@ export function setChatVar(name, value) {
   const ctx = getSTContext();
   if (!ctx) return;
   const val = String(value ?? '');
+  if (getChatVar(name) === val) return;
   if (ctx.variables && ctx.variables.local && typeof ctx.variables.local.set === 'function') {
     ctx.variables.local.set(name, val);
   } else {

@@ -385,15 +385,30 @@ export function selectTab(tabId) {
   }
 }
 
-export async function openSheet(tabId = null) {
-  ensureSheetMounted();
-  _isOpen = true;
-  clearTimeout(_tuckTimer);
-  _dockEl?.classList.remove('tucked');
-  _rootEl.classList.add('open');
-  if (!getLastScan()?.ok) await scanPreset();
-  refreshHeader();
-  selectTab(tabId || _activeTab);
+export function openSheet(tabId = null) {
+  try {
+    ensureSheetMounted();
+    _isOpen = true;
+    clearTimeout(_tuckTimer);
+    _dockEl?.classList.remove('tucked');
+    _rootEl.classList.add('open');
+    refreshHeader();
+    selectTab(tabId || _activeTab);
+
+    // Non-blocking background preset scan if not scanned yet
+    if (!getLastScan()?.ok) {
+      Promise.resolve()
+        .then(() => scanPreset())
+        .then(() => {
+          if (!_rootEl) return;
+          refreshHeader();
+          if (_isOpen && _activeTab === 'hub') selectTab('hub');
+        })
+        .catch((err) => console.warn('[PRISMA OS] background scan warning:', err));
+    }
+  } catch (err) {
+    console.error('[PRISMA OS] openSheet error:', err);
+  }
 }
 
 export function closeSheet() {
@@ -409,34 +424,47 @@ function mountDock() {
   _dockEl = document.createElement('button');
   _dockEl.id = 'plm-dock';
   _dockEl.type = 'button';
+  _dockEl.setAttribute('aria-label', 'เปิด PRISMA OS');
   _dockEl.title = 'เปิด PRISMA OS (ลากเพื่อย้ายขอบจอ)';
-  _dockEl.innerHTML = `<span class="plm-dock-ico" style="display:flex;align-items:center;justify-content:center">${DOCK_ICONS.prism}</span><span class="plm-dock-badge"></span>`;
+  _dockEl.innerHTML = `<span class="plm-dock-ico" style="display:flex;align-items:center;justify-content:center;pointer-events:none">${DOCK_ICONS.prism}</span><span class="plm-dock-badge" style="pointer-events:none"></span>`;
 
   let startX = 0, startY = 0, grabOffX = 0, grabOffY = 0;
-  let moved = false, dragging = false;
+  let moved = false, pressing = false, activePointerId = null;
+  let lastDragEndTs = 0;
+  let lastTapOpenTs = 0;
+
+  const triggerOpen = () => {
+    const now = Date.now();
+    if (now - lastTapOpenTs < 320) return;
+    lastTapOpenTs = now;
+    if (_isOpen) closeSheet();
+    else openSheet();
+  };
 
   _dockEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
     clearTimeout(_tuckTimer);
-    _dockEl.classList.remove('tucked');
-
-    dragging = true;
+    pressing = true;
     moved = false;
+    activePointerId = e.pointerId;
     startX = e.clientX;
     startY = e.clientY;
 
     const rect = _dockEl.getBoundingClientRect();
     grabOffX = e.clientX - rect.left;
     grabOffY = e.clientY - rect.top;
-    _dockEl.setPointerCapture?.(e.pointerId);
   });
 
   _dockEl.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!pressing || e.pointerId !== activePointerId) return;
     if (getConfig().dock.locked) return;
 
-    if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) > 7) {
+    const threshold = e.pointerType === 'touch' ? 14 : 7;
+    if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) > threshold) {
       moved = true;
+      _dockEl.classList.remove('tucked');
       _dockEl.classList.add('dragging');
+      try { _dockEl.setPointerCapture?.(e.pointerId); } catch (_) {}
     }
     if (!moved) return;
 
@@ -451,28 +479,43 @@ function mountDock() {
   });
 
   _dockEl.addEventListener('pointerup', (e) => {
-    if (!dragging) return;
-    dragging = false;
+    if (!pressing) return;
+    pressing = false;
+    activePointerId = null;
     _dockEl.classList.remove('dragging');
+    try { _dockEl.releasePointerCapture?.(e.pointerId); } catch (_) {}
 
     if (moved) {
+      lastDragEndTs = Date.now();
       const cfg = getConfig();
-      const centerX = e.clientX;
-      cfg.dock.side = centerX < window.innerWidth / 2 ? 'left' : 'right';
+      cfg.dock.side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
       const pct = Math.round(Math.min(86, Math.max(10, (e.clientY / Math.max(1, window.innerHeight)) * 100)));
       cfg.dock.yPct = pct;
       saveConfig();
-      // Magnetic snap to edge + start tuck timer
       applyDockStyle();
     } else {
-      openSheet();
+      triggerOpen();
     }
   });
 
   _dockEl.addEventListener('pointercancel', () => {
-    dragging = false;
+    pressing = false;
+    activePointerId = null;
     _dockEl.classList.remove('dragging');
-    applyDockStyle();
+    if (moved) {
+      lastDragEndTs = Date.now();
+      applyDockStyle();
+    }
+  });
+
+  // Reliable native click fallback (covers mobile browsers / accessibility / canceled touch pointer)
+  _dockEl.addEventListener('click', (e) => {
+    if (Date.now() - lastDragEndTs < 380) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    triggerOpen();
   });
 
   document.body.appendChild(_dockEl);

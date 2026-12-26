@@ -72,10 +72,10 @@ export function extractTagsFromText(text) {
   return out;
 }
 
-export function ingestMessageToLibrary(mid, markSeen = false) {
+export function ingestMessageToLibrary(mid, markSeen = false, silent = false) {
   const chat = getChat();
   const msg = chat[mid];
-  if (!msg || msg.is_system || !msg.mes) return 0;
+  if (!msg || msg.is_system || !msg.mes || !String(msg.mes).includes('[')) return 0;
 
   const meta = getChatMeta();
   if (!meta) return 0;
@@ -84,6 +84,7 @@ export function ingestMessageToLibrary(mid, markSeen = false) {
   const maxPerTag = cfg.library?.maxPerTag || 40;
   const swipeId = msg.swipe_id ?? 0;
   const found = extractTagsFromText(msg.mes);
+  if (!found.length) return 0;
   let added = 0;
 
   for (const item of found) {
@@ -107,7 +108,7 @@ export function ingestMessageToLibrary(mid, markSeen = false) {
     added++;
   }
 
-  if (added > 0) {
+  if (added > 0 && !silent) {
     saveChatMeta();
     bus.emit('library-updated', { added, mid });
   }
@@ -121,9 +122,12 @@ export function backfillLibrary() {
   const start = Math.max(0, chat.length - depth);
   let total = 0;
   for (let i = start; i < chat.length; i++) {
-    total += ingestMessageToLibrary(i, true);
+    total += ingestMessageToLibrary(i, true, true);
   }
-  bus.emit('library-updated', { added: total, backfill: true });
+  if (total > 0) {
+    saveChatMeta();
+    bus.emit('library-updated', { added: total, backfill: true });
+  }
   return total;
 }
 

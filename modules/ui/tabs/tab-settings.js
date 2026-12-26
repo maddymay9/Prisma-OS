@@ -455,8 +455,8 @@ export function renderSettingsTab(container, ui) {
     ui.snack(`ดาวน์โหลด ${outName} แล้ว`, 'ok');
   };
 
-  container.querySelector('[data-act="mig-active"]')?.addEventListener('click', () => {
-    const active = getActivePreset();
+  container.querySelector('[data-act="mig-active"]')?.addEventListener('click', async () => {
+    const active = await getActivePreset();
     if (!active?.data) {
       ui.snack('ไม่พบพรีเซ็ตที่เปิดใช้งานอยู่ใน SillyTavern', 'err');
       return;

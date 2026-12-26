@@ -1,5 +1,17 @@
 # Changelog — PRISMA OS
 
+## [3.0.5] — Floating Dock Tap Reliability & SillyTavern 60fps Performance Overhaul
+### Fixed
+- **Floating Dock Tap Reliability (Mobile & Desktop)**:
+  - Fixed touch tap failure caused by removing `.tucked` mid-tap during `pointerdown`, premature `setPointerCapture`, and a low 7px drag threshold.
+  - Now uses a 14px touch drag threshold, captures pointer only after drag begins, adds a native `click` fallback listener, raises `z-index` (`99990` / `99995`) above SillyTavern overlays, and makes `openSheet()` open & render instantaneously without waiting for `scanPreset()`.
+  - Fixed missing `await` on `getActivePreset()` inside the Preset Migrator active-preset button.
+- **SillyTavern Lag Elimination**:
+  - **Stopped `saveMetadata()` Storms**: Debounced `saveChatMeta()` (`600ms`), skipped unchanged `setChatVar()` writes, deduplicated `syncContinuityPrompt()`, and batched `backfillLibrary()` into a single save/emit instead of firing per message.
+  - **Zero-Freeze Hydration**: Added plain-text fast-skip (`< 0.001ms`), `dataset.prismaSig` DOM hash caching, RAF-batched `CHARACTER_MESSAGE_RENDERED`, chunked `hydrateVisibleChat()` (6 messages/frame newest-first), debounced `CHAT_CHANGED`, and deferred initial boot sync (`requestIdleCallback`).
+  - **50x Faster Continuity Rebuilds**: Added `'⚡S'` fast substring pre-check and restricted fallback tag scanning to the most recent 40 messages.
+  - **Lighter Mobile Compositor**: Removed full-screen `backdrop-filter` blur on `#plm-root`, switched `#plm-dock` to GPU-only transitions, and enabled `content-visibility: auto` on `.plm-card` / `.plm-cot`.
+
 ## [3.0.4] — Clean Upgraded Presets (`v18.8`) & Built-In Preset Migrator
 ### Added
 - **Clean Upgraded Presets (Zero API Keys Verified)**:

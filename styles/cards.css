@@ -6,6 +6,8 @@
 
 .plm-card-wrap {
   contain: content;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
   font-family: var(--plm-font-sans);
   color: var(--plm-text);
   margin: 12px 0;
@@ -15,6 +17,8 @@
 /* ── 1. Prisma Mind (Collapsible CoT / Thinker Drawer) ── */
 .plm-mind {
   contain: content;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
   margin: 0 0 12px;
   border-radius: 13px;
   background: linear-gradient(145deg, color-mix(in srgb, var(--plm-acc) 8%, var(--plm-s1)), var(--plm-s1));
