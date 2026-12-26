@@ -38,12 +38,26 @@ export function renderSettingsTab(container, ui) {
       <div style="flex:1;min-width:160px">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
           <span class="plm-ver-tag">LIVE PREVIEW</span>
-          <strong style="font-size:13px">${esc(THEMES.find((t) => t.id === cfg.theme)?.name || cfg.theme)} · ${esc(cfg.style)}</strong>
+          <strong style="font-size:13px">${esc(THEMES.find((t) => t.id === cfg.theme)?.name || cfg.theme)} · ${esc(cfg.style)}${ap.performanceLite ? ' · LITE' : ''}</strong>
         </div>
         <div class="plm-meta">ตัวอย่างปุ่มลอยและโทนสีจริง (ขนาด ${sizePx}px · ทึบ ${opacity}% · ${d.edgeTuck ? 'ดูดขอบจออัตโนมัติ' : 'ลอยอิสระ'})</div>
       </div>
       <div class="plm-preview-dock-demo" id="plm-dock-preview" data-shape="${esc(d.shape || 'squircle')}" data-look="${esc(d.look || 'solid')}">
         ${curIconSvg}
+      </div>
+    </div>
+
+    <div class="plm-box">
+      <div class="plm-box-hd">
+        <div class="plm-box-title">โหมดประหยัดทรัพยากร (Performance Lite)</div>
+        <span class="plm-ver-tag">${ap.performanceLite ? 'เปิดอยู่ · ลื่นสุด' : 'โหมดปกติ'}</span>
+      </div>
+      <div class="plm-row">
+        <div class="plm-row-tx">
+          <b>ปิดเงา เอฟเฟกต์เบลอ และแอนิเมชันทั้งหมดใน 1 คลิก</b>
+          <span>เหมาะสำหรับมือถือสเปกประหยัดหรือแชทยาวๆ ลดภาระ GPU บน SillyTavern ลงสูงสุดแต่ยังคงสีธีมและการ์ดอ่านง่ายครบทุกแบบ</span>
+        </div>
+        <div class="plm-sw${ap.performanceLite ? ' on' : ''}" id="plm-perf-lite"></div>
       </div>
     </div>
 
@@ -317,6 +331,20 @@ export function renderSettingsTab(container, ui) {
     ui.applyTheme();
   });
   slBlur?.addEventListener('change', () => saveConfig());
+
+  /* ── Performance Lite Toggle ── */
+  container.querySelector('#plm-perf-lite')?.addEventListener('click', () => {
+    ap.performanceLite = !ap.performanceLite;
+    saveConfig();
+    ui.applyTheme();
+    renderSettingsTab(container, ui);
+    ui.snack(
+      ap.performanceLite
+        ? 'เปิดโหมด Performance Lite แล้ว (ปิดเงา เบลอ และแอนิเมชันทั้งหมด)'
+        : 'ปิดโหมด Performance Lite แล้ว (กลับสู่เอฟเฟกต์ปกติ)',
+      'ok'
+    );
+  });
 
   /* ── Dock Toggles & Pickers ── */
   container.querySelectorAll('[data-dmode]').forEach((btn) => {

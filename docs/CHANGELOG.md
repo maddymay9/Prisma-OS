@@ -1,5 +1,12 @@
 # Changelog — PRISMA OS
 
+## [3.0.6] — Performance Lite Mode & Cleaner Chat Composer
+### Added
+- **1-Click Performance Lite Toggle (`ธีม & ระบบ` Tab)**: Sets `:root[data-plm-perf="lite"]` to disable all box-shadows, `backdrop-filter` blurs, filters, transitions, ambient glow, and card animations across Shell, Floating Dock, Island, and all 23 Native RP Cards for low-spec mobile devices.
+
+### Removed
+- Removed the injected Quick-Steer / Director shortcut strip (`#plm-steer-bar`) above SillyTavern's chat input box (`#form_sheld`) to keep the chat composer clean and clutter-free (all One-Shot Director beats remain accessible inside the `Director` tab).
+
 ## [3.0.5] — Floating Dock Tap Reliability & SillyTavern 60fps Performance Overhaul
 ### Fixed
 - **Floating Dock Tap Reliability (Mobile & Desktop)**:

@@ -2,7 +2,6 @@
  * PRISMA OS v3.0 — Tab 7: Scene Director & One-Shot Quick-Steer
  */
 
-import { getConfig, saveConfig } from '../../core/st-bridge.js';
 import { esc } from '../../core/utils.js';
 import {
   QUICK_BEATS,
@@ -14,7 +13,6 @@ import {
 } from '../../engines/director.js';
 
 export function renderDirectorTab(container, ui) {
-  const cfg = getConfig();
   const analysis = getStagnationAnalysis();
   const pending = getPendingBeat();
 
@@ -77,14 +75,6 @@ export function renderDirectorTab(container, ui) {
         <button class="plm-btn acc" data-act="arm-custom">ตั้งเป็นคำสั่งตาถัดไป</button>
       </div>
     </div>
-
-    <div class="plm-row">
-      <div class="plm-row-tx">
-        <b>แสดงแถบ Quick-Steer เหนือช่องพิมพ์แชท</b>
-        <span>แตะปุ่มเร่งฉาก/หักมุมได้ทันทีจากหน้าแชทโดยไม่ต้องเปิดหน้าต่าง PRISMA OS</span>
-      </div>
-      <div class="plm-sw${cfg.director.showQuickBar ? ' on' : ''}" data-act="toggle-bar"></div>
-    </div>
   `;
 
   container.querySelector('[data-act="recheck"]')?.addEventListener('click', () => {
@@ -95,7 +85,6 @@ export function renderDirectorTab(container, ui) {
 
   container.querySelector('[data-act="clear-beat"]')?.addEventListener('click', () => {
     clearPendingBeat();
-    ui.refreshSteerBar();
     renderDirectorTab(container, ui);
     ui.snack('ยกเลิกคำสั่งกำกับฉากแล้ว');
   });
@@ -110,7 +99,6 @@ export function renderDirectorTab(container, ui) {
         const armed = armBeat(id);
         ui.snack(`ตั้งคำสั่ง "${armed.label}" สำหรับตาถัดไปแล้ว`, 'ok');
       }
-      ui.refreshSteerBar();
       renderDirectorTab(container, ui);
     });
   });
@@ -122,15 +110,7 @@ export function renderDirectorTab(container, ui) {
       return;
     }
     armBeat(txt);
-    ui.refreshSteerBar();
     renderDirectorTab(container, ui);
     ui.snack('ตั้งคำสั่งกำกับฉากเฉพาะตาถัดไปแล้ว', 'ok');
-  });
-
-  container.querySelector('[data-act="toggle-bar"]')?.addEventListener('click', () => {
-    cfg.director.showQuickBar = !cfg.director.showQuickBar;
-    saveConfig();
-    ui.refreshSteerBar();
-    renderDirectorTab(container, ui);
   });
 }

@@ -95,7 +95,6 @@ export async function bootPrismaOS(options = {}) {
     hydrateVisibleChat();
     _ui?.refreshHeader();
     _ui?.refreshDockBadge();
-    _ui?.refreshSteerBar(options.steerMount || null);
   }, 260);
 
   const onPresetChanged = debounce(async () => {

@@ -270,3 +270,35 @@
 :root[data-plm-style="glass"] :where(.plm-box, .plm-sec, .plm-row, .plm-in, .plm-sync, .plm-set, .plm-rt, .plm-cchar, .plm-mode-card) {
   background: color-mix(in srgb, var(--plm-s1) 66%, transparent);
 }
+
+/* ── Performance Lite Mode (1-Click Low-Spec Mobile Optimization) ── */
+:root[data-plm-perf="lite"] #plm-dock,
+:root[data-plm-perf="lite"] #plm-island,
+:root[data-plm-perf="lite"] #plm-root,
+:root[data-plm-perf="lite"] #plm-root *,
+:root[data-plm-perf="lite"] #plm-root *::before,
+:root[data-plm-perf="lite"] #plm-root *::after,
+:root[data-plm-perf="lite"] .plm-card-wrap,
+:root[data-plm-perf="lite"] .plm-card-wrap *,
+:root[data-plm-perf="lite"] .plm-mind,
+:root[data-plm-perf="lite"] .plm-mind * {
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+:root[data-plm-perf="lite"] .plm-sheet::before {
+  display: none !important;
+}
+:root[data-plm-perf="lite"][data-plm-style="glass"] .plm-sheet {
+  background: var(--plm-bg) !important;
+}
+:root[data-plm-perf="lite"][data-plm-style="glass"] :where(.plm-box, .plm-sec, .plm-row, .plm-in, .plm-sync, .plm-set, .plm-rt, .plm-cchar, .plm-mode-card) {
+  background: var(--plm-s1) !important;
+}
+:root[data-plm-perf="lite"] #plm-dock[data-look="glass"] {
+  background: var(--plm-s1) !important;
+}

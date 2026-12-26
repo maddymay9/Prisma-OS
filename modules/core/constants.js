@@ -156,11 +156,12 @@ export const DEFAULT_CONFIG = {
   theme: 'obsidian',
   style: 'editorial',
   appearance: {
-    customAccent: '',   // '' = use theme default, or hex '#rrggbb'
-    radiusPx: null,     // null = style default, or 0..26
-    fontScale: 100,     // 90..115 (%)
-    glassBlur: 24,      // 0..36 (px)
-    syncCards: true,    // sync active theme/accent into Native RP cards
+    customAccent: '',      // '' = use theme default, or hex '#rrggbb'
+    radiusPx: null,        // null = style default, or 0..26
+    fontScale: 100,        // 90..115 (%)
+    glassBlur: 24,         // 0..36 (px)
+    syncCards: true,       // sync active theme/accent into Native RP cards
+    performanceLite: false,// true = disable shadows, blur & animations for low-spec mobile
   },
   dock: {
     mode: 'floating',   // 'floating' | 'toolbar' | 'both'
@@ -228,7 +229,6 @@ export const DEFAULT_CONFIG = {
   },
   director: {
     on: true,
-    showQuickBar: true,
     stagnationThreshold: 3,
   },
   sets: {

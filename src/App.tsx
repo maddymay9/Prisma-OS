@@ -52,7 +52,6 @@ export default function App() {
   const metaRef = useRef<Record<string, any>>({});
   const settingsRef = useRef<Record<string, any>>({});
   const extPromptsRef = useRef<Record<string, string>>({});
-  const steerSlotRef = useRef<HTMLDivElement | null>(null);
   const toolbarSlotRef = useRef<HTMLDivElement | null>(null);
 
   chatRef.current = messages;
@@ -118,7 +117,7 @@ export default function App() {
     };
 
     attachSandboxAdapter(adapter);
-    bootPrismaOS({ steerMount: steerSlotRef.current, toolbarMount: toolbarSlotRef.current });
+    bootPrismaOS({ toolbarMount: toolbarSlotRef.current });
 
     const offMode = bus.on('render-mode-changed', ({ mode, changed }: { mode?: string; changed?: number } = {}) => {
       setRenderTick((t) => t + 1);
@@ -421,14 +420,13 @@ ev: เข้าสู่เช้าวันที่ 4 ในพระนค�
         );
       })()}
 
-      {/* Bottom Chat Composer + Real Quick-Steer Director Strip */}
+      {/* Bottom Chat Composer */}
       <footer
         className="sticky bottom-0 z-10 border-t px-4 py-2.5"
         style={{ background: 'var(--plm-s1)', borderColor: 'var(--plm-line)' }}
       >
         <div className="max-w-3xl mx-auto">
-          <div id="prisma-steer-slot" ref={steerSlotRef} />
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex items-center gap-2">
             <input
               id="send_textarea"
               className="plm-in"

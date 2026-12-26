@@ -5,7 +5,6 @@
 
 import { getConfig, saveConfig } from '../core/st-bridge.js';
 import { bus, esc } from '../core/utils.js';
-import { QUICK_BEATS, armBeat, clearPendingBeat, getPendingBeat } from '../engines/director.js';
 import { getLibrarySnapshot } from '../engines/dual-engine.js';
 import { getLastScan, scanPreset } from '../engines/preset-hub.js';
 import { renderCognitionTab } from './tabs/tab-cognition.js';
@@ -54,7 +53,6 @@ let _dockEl = null;
 let _toolbarBtnEl = null;
 let _islandEl = null;
 let _rootEl = null;
-let _steerEl = null;
 let _activeTab = 'hub';
 let _isOpen = false;
 let _islandTimer = null;
@@ -68,7 +66,6 @@ const uiApi = {
   applyDockStyle,
   refreshHeader,
   refreshDockBadge,
-  refreshSteerBar,
   snack,
   openModal,
   openSheet,
@@ -84,10 +81,10 @@ function getDockIconSvg(iconId) {
 export function applyTheme() {
   const cfg = getConfig();
   const root = document.documentElement;
+  const ap = cfg.appearance || {};
   root.setAttribute('data-plm-theme', cfg.theme || 'obsidian');
   root.setAttribute('data-plm-style', cfg.style || 'editorial');
-
-  const ap = cfg.appearance || {};
+  root.setAttribute('data-plm-perf', ap.performanceLite ? 'lite' : 'full');
 
   // 1) Custom Accent Color Override (or cleanly revert to theme default)
   if (ap.customAccent && /^#[0-9a-f]{6}$/i.test(ap.customAccent)) {
@@ -529,54 +526,16 @@ function mountIsland() {
   document.body.appendChild(_islandEl);
 }
 
-/* ── Quick-Steer Director Strip ── */
-export function refreshSteerBar(mountTarget = null) {
-  const cfg = getConfig();
-  const host = mountTarget || _initOpts.steerMount || document.querySelector('#prisma-steer-slot') || document.querySelector('#form_sheld');
-  if (!cfg.director?.showQuickBar || !host) {
-    if (_steerEl) _steerEl.remove();
-    _steerEl = null;
-    return;
-  }
-
-  if (!_steerEl) {
-    _steerEl = document.createElement('div');
-    _steerEl.id = 'plm-steer-bar';
-    if (host.id === 'prisma-steer-slot') host.appendChild(_steerEl);
-    else host.prepend(_steerEl);
-  }
-
-  const pending = getPendingBeat();
-  _steerEl.innerHTML = QUICK_BEATS.map(
-    (b) => `<button type="button" class="plm-steer-chip${pending?.id === b.id ? ' armed' : ''}" data-qbeat="${b.id}">${b.icon} ${esc(b.short)}</button>`
-  ).join('');
-
-  _steerEl.querySelectorAll('[data-qbeat]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-qbeat');
-      if (pending?.id === id) {
-        clearPendingBeat();
-      } else {
-        const armed = armBeat(id);
-        showIsland({ title: `ตั้งคำสั่ง One-Shot: ${armed.label} (เฉพาะตาถัดไป)`, kind: 'ok', autoHideMs: 2600 });
-      }
-      refreshSteerBar(mountTarget);
-    });
-  });
-}
-
 export function initShell(options = {}) {
   _initOpts = options || {};
   applyTheme();
   mountDock();
   mountIsland();
   refreshDockBadge();
-  refreshSteerBar(_initOpts.steerMount || null);
 
   _unsubs.push(
     bus.on('snack', ({ msg, kind }) => snack(msg, kind)),
     bus.on('library-updated', () => refreshDockBadge()),
-    bus.on('director-beat', () => refreshSteerBar(_initOpts.steerMount || null)),
     bus.on('cognition-audit', (audit) => {
       if (!audit) return;
       if (audit.status === 'warn') {
@@ -613,7 +572,6 @@ export function destroyShell() {
   _toolbarBtnEl?.remove();
   _islandEl?.remove();
   _rootEl?.remove();
-  _steerEl?.remove();
-  _dockEl = _toolbarBtnEl = _islandEl = _rootEl = _steerEl = null;
+  _dockEl = _toolbarBtnEl = _islandEl = _rootEl = null;
   _isOpen = false;
 }
