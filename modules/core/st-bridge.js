@@ -167,7 +167,14 @@ export function setExtPrompt(key, text, position = 1, depth = 0, scan = false, r
   }
 }
 
-/* ── Native OpenAI / Chat Completion Preset Manager ── */
+/* ── Native OpenAI / Chat Completion Preset Manager (Zero-Clone In-Place!) ── */
+let _presetSaveTimer = null;
+let _savingPreset = false;
+
+export function isSavingPreset() {
+  return _savingPreset;
+}
+
 export async function getActivePreset() {
   const ctx = getSTContext();
   if (!ctx) return null;
@@ -176,26 +183,55 @@ export async function getActivePreset() {
     return _sandbox.getActivePreset();
   }
 
+  let pm = null;
+  let selectedName = '';
   try {
-    const pm = typeof ctx.getPresetManager === 'function' ? ctx.getPresetManager('openai') : null;
-    if (pm) {
-      const name = typeof pm.getSelectedPresetName === 'function' ? pm.getSelectedPresetName() : '';
-      const data = typeof pm.getCompletionPresetByName === 'function' ? pm.getCompletionPresetByName(name) : null;
-      if (data) return { name, data, manager: pm };
+    pm = typeof ctx.getPresetManager === 'function' ? ctx.getPresetManager('openai') : null;
+    if (pm && typeof pm.getSelectedPresetName === 'function') {
+      selectedName = pm.getSelectedPresetName() || '';
+    }
+  } catch (_) {}
+
+  // Prefer live in-RAM ctx.chatCompletionSettings (ZERO deep-clone of 1.2MB preset!)
+  if (ctx.chatCompletionSettings && Array.isArray(ctx.chatCompletionSettings.prompts)) {
+    return {
+      name: selectedName || ctx.chatCompletionSettings.preset_settings_openai || 'PRISMA_LUMINARY',
+      data: ctx.chatCompletionSettings,
+      manager: pm,
+    };
+  }
+
+  // Fallback to PresetManager lookup if chatCompletionSettings isn't populated
+  try {
+    if (pm && selectedName && typeof pm.getCompletionPresetByName === 'function') {
+      const data = pm.getCompletionPresetByName(selectedName);
+      if (data) return { name: selectedName, data, manager: pm };
     }
   } catch (e) {
     console.warn('[PRISMA OS] PresetManager read fallback:', e);
   }
-
-  // Fallback to ctx.chatCompletionSettings (oai_settings)
-  if (ctx.chatCompletionSettings && Array.isArray(ctx.chatCompletionSettings.prompts)) {
-    return {
-      name: ctx.chatCompletionSettings.preset_settings_openai || 'PRISMA_LUMINARY',
-      data: ctx.chatCompletionSettings,
-      manager: null,
-    };
-  }
   return null;
+}
+
+function flushPresetSave(ctx, active) {
+  clearTimeout(_presetSaveTimer);
+  _presetSaveTimer = setTimeout(async () => {
+    _savingPreset = true;
+    try {
+      // Lightest persistence first: ST saves oai_settings via debounced settings save,
+      // and updates the named preset file once after rapid clicks settle (prevents Termux OOM!).
+      if (typeof ctx?.saveSettingsDebounced === 'function') {
+        ctx.saveSettingsDebounced();
+      }
+      if (active?.manager && typeof active.manager.savePreset === 'function' && active.name) {
+        await active.manager.savePreset(active.name, active.data, { skipUpdate: true });
+      }
+    } catch (e) {
+      console.warn('[PRISMA OS] Preset save warning:', e);
+    } finally {
+      setTimeout(() => { _savingPreset = false; }, 450);
+    }
+  }, 1200);
 }
 
 export async function updatePresetPrompts(onIds = [], offIds = []) {
@@ -233,16 +269,8 @@ export async function updatePresetPrompts(onIds = [], offIds = []) {
     }
   }
 
-  // Persist through ST PresetManager or saveSettingsDebounced
-  try {
-    if (active.manager && typeof active.manager.savePreset === 'function' && active.name) {
-      await active.manager.savePreset(active.name, active.data);
-    } else if (typeof ctx.saveSettingsDebounced === 'function') {
-      ctx.saveSettingsDebounced();
-    }
-  } catch (e) {
-    console.warn('[PRISMA OS] Preset save warning:', e);
-  }
+  // Debounced background persistence (coalesces rapid toggles into 1 save -> zero Termux lag/OOM!)
+  flushPresetSave(ctx, active);
 
   bus.emit('preset-mutated');
   return true;
@@ -331,11 +359,56 @@ export async function runRawPrompt(prompt, systemPrompt = '') {
 export function getConnectionProfiles() {
   const ctx = getSTContext();
   const list = ctx?.extensionSettings?.connectionManager?.profiles;
-  if (Array.isArray(list)) return list.map((p) => p.name).filter(Boolean);
+  if (Array.isArray(list) && list.length) {
+    return list
+      .filter((p) => p && (p.name || p.id))
+      .map((p) => ({
+        id: String(p.id || p.name),
+        name: String(p.name || p.id),
+        api: String(p.api || p.mode || ''),
+        model: String(p.model || ''),
+      }));
+  }
   if (_sandbox && typeof _sandbox.getConnectionProfiles === 'function') {
-    return _sandbox.getConnectionProfiles();
+    const sb = _sandbox.getConnectionProfiles();
+    return (sb || []).map((p) =>
+      typeof p === 'string' ? { id: p, name: p, api: 'sandbox', model: '' } : p
+    );
   }
   return [];
+}
+
+/**
+ * Execute a prompt using a specific SillyTavern Connection Manager Profile (ST 1.12+)
+ * without changing the user's active chat connection!
+ */
+export async function runWithSTProfile(profileIdOrName, prompt, systemPrompt = '', maxTokens = 900) {
+  const ctx = getSTContext();
+  const profiles = getConnectionProfiles();
+  const target = profiles.find((p) => p.id === profileIdOrName || p.name === profileIdOrName);
+
+  // 1) Native SillyTavern 1.12+ ConnectionManagerRequestService (cleanest, zero side effects!)
+  const svc = ctx?.ConnectionManagerRequestService;
+  if (svc && typeof svc.sendRequest === 'function' && target?.id) {
+    const messages = [
+      ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+      { role: 'user', content: prompt },
+    ];
+    const res = await svc.sendRequest(target.id, messages, maxTokens, {
+      stream: false,
+      extractData: true,
+      includePreset: false,
+      includeInstruct: false,
+    });
+    if (typeof res === 'string') return res;
+    return res?.content || res?.text || res?.choices?.[0]?.message?.content || '';
+  }
+
+  // 2) Sandbox or older ST fallback
+  if (_sandbox && typeof _sandbox.generateRaw === 'function') {
+    return await _sandbox.generateRaw({ prompt, systemPrompt, profile: target?.name || profileIdOrName });
+  }
+  return await runRawPrompt(prompt, systemPrompt);
 }
 
 export function insertToChatInput(text, autoSend = false) {

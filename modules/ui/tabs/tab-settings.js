@@ -3,9 +3,11 @@
  * & Magnetic Floating Dock Studio (Free Size/Opacity Sliders, Edge-Tuck, Shape, Look, Icons)
  */
 
-import { DEFAULT_CONFIG, STYLES, THEMES, VERSION } from '../../core/constants.js';
+import { OS_RELEASE_DATE, RECOMMENDED_PRESET_VERSION, detectPresetVersion } from '../../core/changelog-data.js';
+import { DEFAULT_CONFIG, FONT_PRESETS, STYLES, THEMES, VERSION } from '../../core/constants.js';
 import { getActivePreset, getConfig, saveConfig } from '../../core/st-bridge.js';
 import { clone, deepMerge, esc } from '../../core/utils.js';
+import { getLastScan } from '../../engines/preset-hub.js';
 import { downloadJsonFile, upgradePrismaPreset } from '../../engines/preset-migrator.js';
 import { DOCK_ICONS } from '../shell.js';
 
@@ -26,11 +28,14 @@ export function renderSettingsTab(container, ui) {
   const ap = cfg.appearance;
   const d = cfg.dock;
   const dmode = d.mode || 'floating';
-  const sizePx = Number(d.sizePx ?? 46);
+  const sizePx = Number(d.sizePx ?? 42);
   const opacity = Number(d.opacity ?? 92);
   const radiusVal = ap.radiusPx ?? 13;
   const fontScale = Number(ap.fontScale ?? 100);
   const glassBlur = Number(ap.glassBlur ?? 24);
+  const curFontId = ap.fontId || 'ibm';
+  const curFontObj = FONT_PRESETS.find((f) => f.id === curFontId) || FONT_PRESETS[0];
+  const presetVerInfo = detectPresetVersion(getLastScan()?.name || '');
   const curIconSvg = DOCK_ICONS[d.icon] || DOCK_ICONS.prism;
 
   container.innerHTML = `
@@ -85,10 +90,11 @@ export function renderSettingsTab(container, ui) {
             ? `
               <div class="plm-slider-row">
                 <div class="plm-slider-hd">
-                  <b>ขนาดปุ่มลอย (ปรับอิสระ)</b>
+                  <b>ขนาดปุ่มลอย (ปรับเล็กสุดได้ถึง 10px)</b>
                   <span class="plm-slider-val" id="plm-lbl-dsize">${sizePx} px</span>
                 </div>
-                <input type="range" class="plm-range" id="plm-sl-dsize" min="32" max="64" step="1" value="${sizePx}" />
+                <input type="range" class="plm-range" id="plm-sl-dsize" min="10" max="64" step="1" value="${sizePx}" />
+                <div class="plm-meta" style="font-size:11px">เมื่อย่อต่ำกว่า 24px ระบบจะซ่อนไอคอนเหลือจุดมินิพร้อมขยายพื้นที่แตะล่องหนให้กดง่ายบนมือถือ</div>
               </div>
 
               <div class="plm-slider-row">
@@ -229,7 +235,7 @@ export function renderSettingsTab(container, ui) {
             <b>ขนาดตัวอักษร PRISMA OS</b>
             <span class="plm-slider-val" id="plm-lbl-fscale">${fontScale}%</span>
           </div>
-          <input type="range" class="plm-range" id="plm-sl-fscale" min="90" max="115" step="1" value="${fontScale}" />
+          <input type="range" class="plm-range" id="plm-sl-fscale" min="85" max="115" step="1" value="${fontScale}" />
         </div>
 
         ${
@@ -243,6 +249,60 @@ export function renderSettingsTab(container, ui) {
               </div>`
             : ''
         }
+      </div>
+    </div>
+
+    <div class="plm-box">
+      <div class="plm-box-hd">
+        <div class="plm-box-title">สตูดิโอฟอนต์ (Font Studio)</div>
+        <span class="plm-ver-tag">${esc(curFontObj.name)}</span>
+      </div>
+      <div class="plm-font-sample">
+        <b>ตัวอย่างฟอนต์ PRISMA OS · 12:45 น.</b>
+        <span>“สายฝนโปรยบางเบาเหนือหลังคาไม้สักในค่ำคืนพระนคร”</span>
+      </div>
+      <div class="plm-font-grid">
+        ${FONT_PRESETS.map(
+          (f) => `
+          <button type="button" class="plm-font-card${curFontId === f.id ? ' on' : ''}" data-font="${f.id}">
+            <div class="plm-font-card-hd">
+              <strong>${esc(f.name)}</strong>
+              <span class="plm-radio${curFontId === f.id ? ' on' : ''}"></span>
+            </div>
+            <span>${esc(f.vibe)}</span>
+          </button>`
+        ).join('')}
+      </div>
+      <div style="margin-top:10px">
+        <div class="plm-meta" style="margin-bottom:4px">ฟอนต์กำหนดเอง (พิมพ์ชื่อฟอนต์ที่มีในเครื่อง เช่น Mali, Mitr, Line Seed Sans TH)</div>
+        <div style="display:flex;gap:6px">
+          <input class="plm-in" style="flex:1" id="plm-custom-font" placeholder="เว้นว่างเพื่อใช้เซ็ตด้านบน" value="${esc(ap.customFont || '')}" />
+          <button type="button" class="plm-btn sm acc" data-act="save-font">ใช้</button>
+          ${ap.customFont ? `<button type="button" class="plm-btn sm" data-act="clear-font">ล้าง</button>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="plm-box">
+      <div class="plm-box-hd">
+        <div class="plm-box-title">เวอร์ชัน &amp; ประวัติอัปเดต (Update Log)</div>
+        <span class="plm-meta">${esc(OS_RELEASE_DATE)}</span>
+      </div>
+      <div class="plm-kv-grid" style="margin-bottom:10px">
+        <div class="plm-stat">
+          <div class="plm-stat-k">PRISMA OS (Extension)</div>
+          <div class="plm-stat-v acc">v${esc(VERSION)}</div>
+          <div class="plm-meta" style="font-size:10.5px;margin-top:2px">อัปเดตล่าสุด ${esc(OS_RELEASE_DATE)}</div>
+        </div>
+        <div class="plm-stat">
+          <div class="plm-stat-k">Preset ที่เปิดใช้งานอยู่</div>
+          <div class="plm-stat-v${presetVerInfo.isLatest ? ' acc' : ''}">${esc(presetVerInfo.ver)}</div>
+          <div class="plm-meta" style="font-size:10.5px;margin-top:2px">แนะนำ ${esc(RECOMMENDED_PRESET_VERSION)}</div>
+        </div>
+      </div>
+      <div class="plm-toolbar">
+        <button type="button" class="plm-btn sm acc" data-act="open-log-os">ดูอัปเดต PRISMA OS</button>
+        <button type="button" class="plm-btn sm" data-act="open-log-preset">ดูอัปเดต Preset</button>
       </div>
     </div>
 
@@ -445,6 +505,42 @@ export function renderSettingsTab(container, ui) {
       ui.applyTheme();
       renderSettingsTab(container, ui);
     });
+  });
+
+  /* ── Font Studio & Update Log Actions ── */
+  container.querySelectorAll('[data-font]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ap.fontId = btn.getAttribute('data-font') || 'ibm';
+      ap.customFont = '';
+      saveConfig();
+      ui.applyTheme();
+      renderSettingsTab(container, ui);
+      const picked = FONT_PRESETS.find((f) => f.id === ap.fontId);
+      if (picked) ui.snack(`เปลี่ยนฟอนต์เป็น ${picked.name} แล้ว`, 'ok');
+    });
+  });
+
+  container.querySelector('[data-act="save-font"]')?.addEventListener('click', () => {
+    ap.customFont = container.querySelector('#plm-custom-font')?.value?.trim() || '';
+    saveConfig();
+    ui.applyTheme();
+    renderSettingsTab(container, ui);
+    ui.snack(ap.customFont ? `ใช้ฟอนต์กำหนดเอง "${ap.customFont}" แล้ว` : 'กลับไปใช้เซ็ตฟอนต์มาตรฐาน', 'ok');
+  });
+
+  container.querySelector('[data-act="clear-font"]')?.addEventListener('click', () => {
+    ap.customFont = '';
+    saveConfig();
+    ui.applyTheme();
+    renderSettingsTab(container, ui);
+  });
+
+  container.querySelector('[data-act="open-log-os"]')?.addEventListener('click', () => {
+    ui.openUpdateLogModal?.('os');
+  });
+
+  container.querySelector('[data-act="open-log-preset"]')?.addEventListener('click', () => {
+    ui.openUpdateLogModal?.('preset');
   });
 
   /* ── Preset Migrator & Cleaner ── */

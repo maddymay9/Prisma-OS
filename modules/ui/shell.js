@@ -3,7 +3,14 @@
  * SillyTavern Toolbar Shortcut, Dynamic Theme/Accent Engine & Logical 9-Tab Navigation
  */
 
-import { VERSION } from '../core/constants.js';
+import {
+  OS_CHANGELOG,
+  OS_RELEASE_DATE,
+  PRESET_CHANGELOG,
+  RECOMMENDED_PRESET_VERSION,
+  detectPresetVersion,
+} from '../core/changelog-data.js';
+import { FONT_PRESETS, VERSION } from '../core/constants.js';
 import { getConfig, saveConfig } from '../core/st-bridge.js';
 import { bus, esc } from '../core/utils.js';
 import { getContinuityState, rebuildContinuity } from '../engines/continuity.js';
@@ -72,6 +79,7 @@ const uiApi = {
   refreshDockBadge,
   snack,
   openModal,
+  openUpdateLogModal,
   openSheet,
   closeSheet,
   selectTab,
@@ -81,7 +89,40 @@ function getDockIconSvg(iconId) {
   return DOCK_ICONS[iconId] || DOCK_ICONS.prism;
 }
 
-/* ── Live Theme, Custom Accent, Radius, Font Scale & Glass Blur Engine ── */
+/* ── Dynamic Font Loader (loads ONLY the selected font preset — zero wasted RAM) ── */
+function applyFont(ap = {}) {
+  const root = document.documentElement;
+  const custom = String(ap.customFont || '').trim();
+  const preset = FONT_PRESETS.find((f) => f.id === (ap.fontId || 'ibm')) || FONT_PRESETS[0];
+
+  const linkId = 'plm-font-link';
+  let linkEl = document.getElementById(linkId);
+
+  if (custom) {
+    const safeCustom = custom.replace(/["'<>]/g, '');
+    root.style.setProperty('--plm-font-sans', `'${safeCustom}', ${preset.stack}`);
+  } else {
+    root.style.setProperty('--plm-font-sans', preset.stack);
+  }
+
+  // Only fetch Google Font stylesheet when NOT in Performance Lite / System Native mode
+  const wantHref = !ap.performanceLite && preset.href ? preset.href : '';
+  if (wantHref) {
+    if (!linkEl) {
+      linkEl = document.createElement('link');
+      linkEl.id = linkId;
+      linkEl.rel = 'stylesheet';
+      document.head.appendChild(linkEl);
+    }
+    if (linkEl.getAttribute('href') !== wantHref) {
+      linkEl.setAttribute('href', wantHref);
+    }
+  } else if (linkEl) {
+    linkEl.remove();
+  }
+}
+
+/* ── Live Theme, Font, Custom Accent, Radius, Font Scale & Glass Blur Engine ── */
 export function applyTheme() {
   const cfg = getConfig();
   const root = document.documentElement;
@@ -89,6 +130,8 @@ export function applyTheme() {
   root.setAttribute('data-plm-theme', cfg.theme || 'obsidian');
   root.setAttribute('data-plm-style', cfg.style || 'editorial');
   root.setAttribute('data-plm-perf', ap.performanceLite ? 'lite' : 'full');
+
+  applyFont(ap);
 
   // 1) Custom Accent Color Override (or cleanly revert to theme default)
   if (ap.customAccent && /^#[0-9a-f]{6}$/i.test(ap.customAccent)) {
@@ -117,8 +160,8 @@ export function applyTheme() {
   const blur = Math.max(0, Math.min(36, Number(ap.glassBlur ?? 24)));
   root.style.setProperty('--plm-glass-blur', `${blur}px`);
 
-  // 4) UI Font Scale (90..115%)
-  const scale = Math.max(90, Math.min(115, Number(ap.fontScale ?? 100)));
+  // 4) UI Font Scale (85..115%)
+  const scale = Math.max(85, Math.min(115, Number(ap.fontScale ?? 100)));
   if (_rootEl) {
     _rootEl.style.fontSize = `${(scale / 100) * 16}px`;
   }
@@ -143,7 +186,7 @@ function scheduleDockTuck(delayMs = 2400) {
 export function applyDockStyle() {
   const d = getConfig().dock;
   const mode = d.mode || 'floating'; // 'floating' | 'toolbar' | 'both'
-  const sizePx = Math.max(32, Math.min(64, Number(d.sizePx ?? 46)));
+  const sizePx = Math.max(10, Math.min(64, Number(d.sizePx ?? 42)));
   const opacity = Math.max(15, Math.min(100, Number(d.opacity ?? 92))) / 100;
   const side = d.side === 'left' ? 'left' : 'right';
 
@@ -156,6 +199,7 @@ export function applyDockStyle() {
     _dockEl.setAttribute('data-look', d.look || 'solid');
     _dockEl.setAttribute('data-shape', d.shape || 'squircle');
     _dockEl.setAttribute('data-side', side);
+    _dockEl.setAttribute('data-micro', sizePx < 24 ? '2' : sizePx < 34 ? '1' : '0');
     _dockEl.style.top = `${Math.min(86, Math.max(10, Number(d.yPct ?? 46)))}%`;
 
     if (side === 'left') {
@@ -342,6 +386,81 @@ export function openModal({ title, bodyHTML, confirmLabel = 'ตกลง', hide
   wrap.classList.add('show');
 }
 
+/* ── Separated Update Log Modal (PRISMA OS vs PRISMA LUMINARY Preset) ── */
+export function openUpdateLogModal(initialTab = 'os') {
+  ensureSheetMounted();
+  const scan = getLastScan();
+  const pVer = detectPresetVersion(scan?.name || '');
+  let cur = initialTab === 'preset' ? 'preset' : 'os';
+
+  const renderLogList = (entries) =>
+    entries
+      .map(
+        (rel) => `
+      <div class="plm-log-entry">
+        <div class="plm-log-entry-hd">
+          <strong>${esc(rel.version)}</strong>
+          ${rel.tag ? `<span class="plm-ver-tag">${esc(rel.tag)}</span>` : ''}
+          <span class="plm-meta" style="margin-left:auto">${esc(rel.date)}</span>
+        </div>
+        <div class="plm-log-title">${esc(rel.title)}</div>
+        <ul class="plm-log-items">
+          ${rel.items
+            .map(
+              (it) => `<li><span class="plm-log-badge ${esc(it.kind)}">${it.kind === 'new' ? 'ใหม่' : it.kind === 'fix' ? 'แก้' : 'ปรับ'}</span><span>${esc(it.text)}</span></li>`
+            )
+            .join('')}
+        </ul>
+      </div>`
+      )
+      .join('');
+
+  const buildBody = () => `
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="plm-kv-grid">
+        <div class="plm-stat">
+          <div class="plm-stat-k">PRISMA OS (Extension)</div>
+          <div class="plm-stat-v acc">v${esc(VERSION)}</div>
+          <div class="plm-meta" style="font-size:10.5px;margin-top:2px">อัปเดต ${esc(OS_RELEASE_DATE)}</div>
+        </div>
+        <div class="plm-stat">
+          <div class="plm-stat-k">Preset ที่ใช้งานอยู่</div>
+          <div class="plm-stat-v${pVer.isLatest ? ' acc' : ''}">${esc(pVer.ver)}</div>
+          <div class="plm-meta" style="font-size:10.5px;margin-top:2px">แนะนำ ${esc(RECOMMENDED_PRESET_VERSION)}</div>
+        </div>
+      </div>
+
+      <div class="plm-seg" style="display:grid;grid-template-columns:1fr 1fr;width:100%">
+        <button type="button" class="${cur === 'os' ? 'on' : ''}" data-log-tab="os">อัปเดต PRISMA OS</button>
+        <button type="button" class="${cur === 'preset' ? 'on' : ''}" data-log-tab="preset">อัปเดต Preset</button>
+      </div>
+
+      <div class="plm-log-scroll">
+        ${cur === 'os' ? renderLogList(OS_CHANGELOG) : renderLogList(PRESET_CHANGELOG)}
+      </div>
+    </div>`;
+
+  openModal({
+    title: 'ประวัติอัปเดต (Update Log)',
+    bodyHTML: buildBody(),
+    confirmLabel: 'ปิด',
+    hideCancel: true,
+  });
+
+  const wrap = _rootEl?.querySelector('.plm-modal-wrap');
+  const bindTabs = () => {
+    wrap?.querySelectorAll('[data-log-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cur = btn.getAttribute('data-log-tab') || 'os';
+        const mb = wrap.querySelector('.plm-modal-body');
+        if (mb) mb.innerHTML = buildBody();
+        bindTabs();
+      });
+    });
+  };
+  bindTabs();
+}
+
 /* ── Lazy Mount Main Sheet as Native Top-Layer <dialog> (SillyCore Pattern) ── */
 function ensureSheetMounted() {
   if (_rootEl && _rootEl.isConnected) return;
@@ -356,7 +475,7 @@ function ensureSheetMounted() {
       <header class="plm-head">
         <div class="plm-brand-mark">${DOCK_ICONS.prism}</div>
         <div class="plm-head-tx">
-          <div class="plm-head-title">PRISMA OS <span class="plm-ver-tag">v${esc(VERSION)}</span></div>
+          <div class="plm-head-title">PRISMA OS <button type="button" class="plm-ver-tag plm-ver-btn" data-act="changelog" title="ดูประวัติอัปเดต OS & Preset">v${esc(VERSION)}</button></div>
           <div class="plm-head-sub">พร้อมเชื่อมต่อพรีเซ็ต PRISMA LUMINARY</div>
         </div>
         <button type="button" class="plm-ibtn" data-act="close" title="ปิดหน้าต่าง">✕</button>
@@ -375,12 +494,15 @@ function ensureSheetMounted() {
   _rootEl.addEventListener('click', (e) => {
     if (e.target === _rootEl) closeSheet();
   });
-  // Native ESC key / cancel event keeps _isOpen synced
+  // Native ESC key / cancel event keeps _isOpen synced & frees RAM
   _rootEl.addEventListener('close', () => {
     _isOpen = false;
     _rootEl?.classList.remove('open');
+    const b = _rootEl?.querySelector('.plm-body');
+    if (b) b.innerHTML = '';
     scheduleDockTuck(2000);
   });
+  _rootEl.querySelector('[data-act="changelog"]')?.addEventListener('click', () => openUpdateLogModal('os'));
   _rootEl.querySelector('[data-act="close"]')?.addEventListener('click', closeSheet);
   _rootEl.querySelectorAll('.plm-tab[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => selectTab(btn.getAttribute('data-tab')));
@@ -481,6 +603,14 @@ export function closeSheet() {
     }
   } else {
     _rootEl.removeAttribute('open');
+  }
+  // Free DOM nodes immediately on close so Termux/Android Chrome reclaims RAM!
+  const b = _rootEl.querySelector('.plm-body');
+  if (b) b.innerHTML = '';
+  const mw = _rootEl.querySelector('.plm-modal-wrap');
+  if (mw) {
+    mw.classList.remove('show');
+    mw.innerHTML = '';
   }
   scheduleDockTuck(2000);
 }

@@ -1,14 +1,11 @@
 /**
- * PRISMA OS v3.0 — Tab 1: Preset Hub (Lazy-Collapsed Zero-Lag Virtual Sections)
+ * PRISMA OS v3.1 — Tab 1: Editorial Preset Hub
  *
- * Performance Architecture:
- * - Sections start COLLAPSED by default (_expanded = new Set()) so opening a
- *   247-prompt preset like PRISMA_LUMINARY renders ~10 lightweight section headers
- *   (< 50 DOM nodes) in < 2ms instead of 1,800+ nodes & 247 listeners!
- * - Collapsed sections emit an empty body; items are rendered on demand when expanded
- *   or when searching.
- * - Uses ONE delegated click listener on the hub wrapper + debounced search that
- *   patches only the list container so mobile Android keyboards never lose focus.
+ * Ultra-Clean & Zero-Lag Mobile Architecture:
+ * - Lazy-collapsed sections (renders ~8 lightweight section headers in < 2ms).
+ * - Collapsible 1-line Diagnostics bar (never eats half the mobile screen).
+ * - Sleek hairline list rows with clean titles, unwrapped descriptions & compact token tags.
+ * - Surgical in-place DOM patching on toggle (NO full tab re-render, NO scroll jump, ZERO GC churn!).
  */
 
 import { esc } from '../../core/utils.js';
@@ -22,30 +19,46 @@ import {
 
 let _query = '';
 let _onlyOn = false;
+let _diagOpen = false;
 const _expanded = new Set();
 let _searchTimer = null;
+
+function formatTokBadge(entry) {
+  if (entry.thinker) {
+    const k = entry.estTok >= 1000 ? `${(entry.estTok / 1000).toFixed(1)}k tok` : `${entry.estTok} tok`;
+    return `<span class="plm-tok-tag acc">${esc(entry.thinker.tier)}</span><span class="plm-tok-tag">${k}</span>`;
+  }
+  if (entry.estTok >= 150) {
+    const k = entry.estTok >= 1000 ? `${(entry.estTok / 1000).toFixed(1)}k` : `${entry.estTok}`;
+    return `<span class="plm-tok-tag">${k} tok</span>`;
+  }
+  return '';
+}
 
 function buildSectionBodyHTML(sec, visibleItems) {
   let bodyHTML = '';
   for (const entry of visibleItems) {
     if (entry.kind === 'subgroup') {
-      bodyHTML += `<div class="plm-sub-hd"><span>୨୧ ${esc(entry.title)}</span></div>`;
+      bodyHTML += `<div class="plm-sub-hd"><span>${esc(entry.title)}</span></div>`;
     } else if (entry.kind === 'hint') {
       bodyHTML += `<div class="plm-hint-div"><span>${esc(entry.title)}</span></div>`;
     } else if (entry.kind === 'divider') {
-      bodyHTML += `<div class="plm-hint-div"></div>`;
+      bodyHTML += `<div class="plm-list-sep"></div>`;
     } else {
       const ctl = entry.xg
         ? `<span class="plm-radio${entry.enabled ? ' on' : ''}" title="${esc(entry.xgLabel)}"></span>`
         : `<span class="plm-sw${entry.enabled ? ' on' : ''}"></span>`;
 
+      const badges = formatTokBadge(entry);
       bodyHTML += `
         <div class="plm-item${entry.enabled ? ' on' : ''}${entry.isSub ? ' is-sub' : ''}" data-pid="${esc(entry.id)}">
           ${ctl}
           <div class="plm-item-tx">
-            <div class="plm-item-name">${esc(entry.name)}</div>
+            <div class="plm-item-top">
+              <div class="plm-item-name">${esc(entry.name)}</div>
+              ${badges ? `<div class="plm-item-tags">${badges}</div>` : ''}
+            </div>
             ${entry.preview ? `<div class="plm-item-desc">${esc(entry.preview)}</div>` : ''}
-            <div class="plm-item-meta">${entry.thinker ? `${entry.thinker.tier} · ${entry.thinker.archetype}` : entry.xg ? entry.xgLabel : entry.id} · ${entry.chars.toLocaleString()} chars</div>
           </div>
         </div>`;
     }
@@ -57,7 +70,9 @@ function getVisibleItems(sec, q, onlyOn) {
   return sec.items.filter((entry) => {
     if (entry.kind !== 'item') return !q && !onlyOn;
     if (onlyOn && !entry.enabled) return false;
-    if (q && !`${entry.name} ${entry.id} ${entry.preview}`.toLowerCase().includes(q)) return false;
+    if (q && !`${entry.name} ${entry.rawName || ''} ${entry.id} ${entry.preview}`.toLowerCase().includes(q)) {
+      return false;
+    }
     return true;
   });
 }
@@ -70,7 +85,6 @@ function buildSectionsHTML(scan) {
     const visibleItems = getVisibleItems(sec, q, _onlyOn);
     if (!visibleItems.length) continue;
 
-    // Auto-expand when user is actively searching; otherwise lazy-collapsed!
     const isExpanded = Boolean(q) || _expanded.has(sec.id);
     const bodyHTML = isExpanded ? buildSectionBodyHTML(sec, visibleItems) : '';
 
@@ -79,13 +93,57 @@ function buildSectionsHTML(scan) {
         <div class="plm-sec-hd" data-act="toggle-sec" data-sec="${esc(sec.id)}">
           <span class="plm-sec-chev">▾</span>
           <div class="plm-sec-title">${esc(sec.title)}</div>
-          <div class="plm-sec-count"><b>${sec.onCount}</b> / ${sec.totalCount}</div>
+          <div class="plm-sec-count" data-sec-cnt="${esc(sec.id)}"><b>${sec.onCount}</b> / ${sec.totalCount}</div>
         </div>
         <div class="plm-sec-body">${bodyHTML}</div>
       </section>`;
   }
 
   return sectionsHTML || `<div class="plm-box"><p class="plm-meta">ไม่พบรายการที่ตรงกับคำค้นหา</p></div>`;
+}
+
+function patchHubDomInPlace(container, scan, changedIds) {
+  // Update summary line + header without touching scroll position!
+  const activeT = scan.activeThinkers[0];
+  const syncTitle = container.querySelector('.plm-sync-tx b');
+  const syncSub = container.querySelector('.plm-sync-tx span');
+  if (syncTitle) syncTitle.textContent = `${scan.name} · เปิดอยู่ ${scan.enabledCount} / ${scan.total}`;
+  if (syncSub) {
+    syncSub.textContent = activeT
+      ? `Thinker: ${activeT.label}`
+      : 'ยังไม่ได้เปิด Thinker ในพรีเซ็ต';
+  }
+
+  // Update only affected row classes & section badges
+  for (const id of changedIds) {
+    const item = scan.byId.get(id);
+    if (!item) continue;
+    const row = container.querySelector(`.plm-item[data-pid="${CSS.escape(id)}"]`);
+    if (row) {
+      row.classList.toggle('on', item.enabled);
+      const ctl = row.querySelector('.plm-sw, .plm-radio');
+      if (ctl) ctl.classList.toggle('on', item.enabled);
+    }
+    const sec = scan.sections.find((s) => s.id === item.sectionId);
+    if (sec) {
+      const cntEl = container.querySelector(`[data-sec-cnt="${CSS.escape(sec.id)}"]`);
+      if (cntEl) cntEl.innerHTML = `<b>${sec.onCount}</b> / ${sec.totalCount}`;
+    }
+  }
+
+  // Ensure Undo button appears if undo stack became available
+  const undoBtn = container.querySelector('[data-act="undo"]');
+  if (canUndoPlan() && !undoBtn) {
+    const bar = container.querySelector('.plm-sync .plm-toolbar');
+    if (bar) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'plm-btn sm';
+      b.setAttribute('data-act', 'undo');
+      b.textContent = 'ย้อนกลับ';
+      bar.prepend(b);
+    }
+  }
 }
 
 export function renderHubTab(container, ui) {
@@ -107,33 +165,47 @@ export function renderHubTab(container, ui) {
   }
 
   const activeT = scan.activeThinkers[0];
-  const syncStatus = scan.diagnostics.some((d) => d.level === 'err')
-    ? 'err'
-    : scan.diagnostics.some((d) => d.level === 'warn')
-    ? 'warn'
-    : 'ok';
+  const hasErr = scan.diagnostics.some((d) => d.level === 'err');
+  const hasWarn = scan.diagnostics.some((d) => d.level === 'warn');
+  const syncStatus = hasErr ? 'err' : hasWarn ? 'warn' : 'ok';
 
-  const diagHTML = scan.diagnostics
-    .map(
-      (d, idx) => `
-      <div class="plm-diag-item ${d.level === 'err' || d.level === 'warn' ? 'warn' : 'ok'}">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <strong>${esc(d.title)}</strong>
-          ${d.fix ? `<button type="button" class="plm-btn sm acc" data-fix="${idx}">${esc(d.fixLabel || 'แก้ไขอัตโนมัติ')}</button>` : ''}
-        </div>
-        <div class="plm-meta" style="margin-top:4px">${esc(d.detail)}</div>
+  const diagCount = scan.diagnostics.length;
+  const diagSectionHTML = diagCount
+    ? `<div class="plm-diag-bar${_diagOpen ? ' open' : ''} ${hasErr || hasWarn ? 'warn' : 'ok'}">
+        <button type="button" class="plm-diag-toggle" data-act="toggle-diag">
+          <span>${hasErr || hasWarn ? '⚠' : '✓'}</span>
+          <strong>คำแนะนำพรีเซ็ต (${diagCount} รายการ)</strong>
+          <span class="plm-meta" style="margin-left:auto">${_diagOpen ? 'ซ่อน ▴' : 'ดูรายละเอียด ▾'}</span>
+        </button>
+        ${
+          _diagOpen
+            ? `<div class="plm-diag-list">
+                ${scan.diagnostics
+                  .map(
+                    (d, idx) => `
+                    <div class="plm-diag-row">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                        <strong>${esc(d.title)}</strong>
+                        ${d.fix ? `<button type="button" class="plm-btn sm acc" data-fix="${idx}">${esc(d.fixLabel || 'แก้ไขอัตโนมัติ')}</button>` : ''}
+                      </div>
+                      <div class="plm-meta" style="margin-top:3px">${esc(d.detail)}</div>
+                    </div>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
       </div>`
-    )
-    .join('');
+    : '';
 
   const allExpanded = scan.sections.length > 0 && _expanded.size >= scan.sections.length;
 
   container.innerHTML = `
-    <div class="plm-hub-root" style="display:flex;flex-direction:column;gap:12px;min-width:0">
+    <div class="plm-hub-root" style="display:flex;flex-direction:column;gap:10px;min-width:0">
       <div class="plm-sync ${syncStatus}">
         <div class="plm-sync-tx">
-          <b>${esc(scan.name)} · เปิดอยู่ ${scan.enabledCount} / ${scan.total} รายการ</b>
-          <span>${activeT ? `Thinker ปัจจุบัน: ${esc(activeT.label)} (หุ้มด้วย Runtime Layer ไม่แก้ต้นฉบับ)` : 'ยังไม่ได้เปิด Thinker ในพรีเซ็ต'}</span>
+          <b>${esc(scan.name)} · เปิดอยู่ ${scan.enabledCount} / ${scan.total}</b>
+          <span>${activeT ? `Thinker: ${esc(activeT.label)}` : 'ยังไม่ได้เปิด Thinker ในพรีเซ็ต'}</span>
         </div>
         <div class="plm-toolbar">
           ${canUndoPlan() ? `<button type="button" class="plm-btn sm" data-act="undo">ย้อนกลับ</button>` : ''}
@@ -141,15 +213,15 @@ export function renderHubTab(container, ui) {
         </div>
       </div>
 
-      ${diagHTML}
+      ${diagSectionHTML}
 
       <div class="plm-toolbar">
-        <input class="plm-in" style="flex:1;min-width:160px" placeholder="ค้นหาโมดูล, Thinker, สไตล์, UI..." value="${esc(_query)}" data-act="search" />
-        <button type="button" class="plm-btn${_onlyOn ? ' acc' : ''}" data-act="only-on">${_onlyOn ? 'เฉพาะที่เปิด' : 'เฉพาะที่เปิด'}</button>
-        <button type="button" class="plm-btn" data-act="fold-all">${allExpanded ? 'พับทั้งหมด' : 'กางทั้งหมด'}</button>
+        <input class="plm-in" style="flex:1;min-width:140px" placeholder="ค้นหาโมดูล, Thinker, สไตล์..." value="${esc(_query)}" data-act="search" />
+        <button type="button" class="plm-btn sm${_onlyOn ? ' acc' : ''}" data-act="only-on">เฉพาะที่เปิด</button>
+        <button type="button" class="plm-btn sm" data-act="fold-all">${allExpanded ? 'พับหมด' : 'กางหมด'}</button>
       </div>
 
-      <div class="plm-hub-list" style="display:flex;flex-direction:column;gap:10px;min-width:0">
+      <div class="plm-hub-list" style="display:flex;flex-direction:column;gap:8px;min-width:0">
         ${buildSectionsHTML(scan)}
       </div>
     </div>
@@ -159,7 +231,7 @@ export function renderHubTab(container, ui) {
   const listEl = container.querySelector('.plm-hub-list');
   const searchEl = container.querySelector('[data-act="search"]');
 
-  // Debounced search updates ONLY .plm-hub-list so mobile keyboard stays open & responsive!
+  // Debounced search patches ONLY .plm-hub-list so Android keyboard never drops focus
   searchEl?.addEventListener('input', (e) => {
     _query = e.target.value;
     clearTimeout(_searchTimer);
@@ -171,20 +243,26 @@ export function renderHubTab(container, ui) {
     }, 120);
   });
 
-  // Single delegated click listener for the entire Preset Hub (0 per-row listener overhead!)
+  // Single delegated click listener for the entire Preset Hub
   root?.addEventListener('click', async (e) => {
     const target = e.target;
     if (!(target instanceof Element)) return;
 
-    // 1) Toggle prompt item row
+    // 1) Toggle prompt item row (Surgical in-place patch — ZERO full re-render!)
     const itemRow = target.closest('.plm-item[data-pid]');
     if (itemRow) {
       const id = itemRow.getAttribute('data-pid');
       if (!id) return;
       const res = await togglePromptItem(id);
       if (res.ok) {
+        const latest = getLastScan();
         ui.refreshHeader();
-        renderHubTab(container, ui);
+        if (_onlyOn) {
+          // If filtering only-enabled, re-render list cleanly
+          if (listEl && latest?.ok) listEl.innerHTML = buildSectionsHTML(latest);
+        } else if (latest?.ok) {
+          patchHubDomInPlace(container, latest, [id, ...(res.autoOff || [])]);
+        }
         if (res.autoOff?.length) {
           ui.snack(`สลับอัตโนมัติ (ปิดตัวซ้ำ ${res.autoOff.length} รายการ)`, 'ok');
         }
@@ -233,12 +311,15 @@ export function renderHubTab(container, ui) {
       return;
     }
 
-    // 4) Toolbar buttons
+    // 4) Toolbar & Diag toggles
     const actBtn = target.closest('[data-act]');
     if (!actBtn) return;
     const act = actBtn.getAttribute('data-act');
 
-    if (act === 'only-on') {
+    if (act === 'toggle-diag') {
+      _diagOpen = !_diagOpen;
+      renderHubTab(container, ui);
+    } else if (act === 'only-on') {
       _onlyOn = !_onlyOn;
       renderHubTab(container, ui);
     } else if (act === 'fold-all') {

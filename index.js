@@ -6,7 +6,7 @@
  */
 
 import { VERSION } from './modules/core/constants.js';
-import { getChat, getConfig, getSTEvents, isSandbox, loadConfig } from './modules/core/st-bridge.js';
+import { getChat, getConfig, getSTEvents, isSandbox, isSavingPreset, loadConfig } from './modules/core/st-bridge.js';
 import { debounce } from './modules/core/utils.js';
 import { handlePromptReady, processReceivedMessage } from './modules/engines/cognition.js';
 import { rebuildContinuity } from './modules/engines/continuity.js';
@@ -67,6 +67,7 @@ export async function bootPrismaOS(options = {}) {
   const _pendingRenderMids = new Set();
   let _renderFlushRaf = 0;
   const onMessageRendered = (mid) => {
+    if (!getConfig().routing?.nativeRenderer) return;
     if (typeof mid !== 'number') return;
     _pendingRenderMids.add(mid);
     if (!_renderFlushRaf) {
@@ -96,9 +97,10 @@ export async function bootPrismaOS(options = {}) {
   }, 300);
 
   const onPresetChanged = debounce(async () => {
+    if (isSavingPreset()) return;
     await scanPreset();
     _ui?.refreshHeader();
-  }, 300);
+  }, 450);
 
   if (eventSource && eventTypes) {
     bindSTEvent(eventSource, eventTypes.CHAT_COMPLETION_PROMPT_READY || 'chat_completion_prompt_ready', onPrompt);

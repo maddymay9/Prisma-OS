@@ -12,6 +12,7 @@ import {
   getLocalApiKey,
   insertToChatInput,
   runRawPrompt,
+  runWithSTProfile,
   saveChatMeta,
   saveConfig,
   setLegacyRegexDisabled,
@@ -175,18 +176,43 @@ export function clearLibraryTag(tag = null) {
   bus.emit('library-updated', { cleared: tag || 'all' });
 }
 
-/* ── On-Demand Gadget Request (Mode A injects chat action, Mode B runs Background API) ── */
+/* ── Hybrid / Dedicated Lane Routing Policy ── */
+export function shouldUseDedicatedLane(taskKind = 'gadgets') {
+  const eng = getConfig().engine || {};
+  if (eng.mode === 'B') return true;
+  if (eng.mode === 'H') {
+    const h = eng.hybrid || { gadgets: true, continuity: true, tools: true };
+    return h[taskKind] !== false;
+  }
+  return false;
+}
+
+/**
+ * Normalize OpenAI-compatible base URL into either /chat/completions or /models endpoint.
+ */
+export function normalizeApiUrl(rawUrl, suffix = 'chat/completions') {
+  let u = String(rawUrl || '').trim().replace(/\/+$/, '');
+  if (!u) return '';
+  if (suffix === 'models') {
+    u = u.replace(/\/chat\/completions$/i, '').replace(/\/completions$/i, '').replace(/\/models$/i, '');
+    return `${u}/models`;
+  }
+  if (/\/chat\/completions$/i.test(u)) return u;
+  u = u.replace(/\/models$/i, '');
+  return `${u}/chat/completions`;
+}
+
+/* ── On-Demand Gadget Request (Mode A -> Chat OOC | Mode H / B -> Dedicated OS Lane) ── */
 export async function triggerGadget(tag) {
-  const cfg = getConfig();
   const prompt = GADGET_PROMPTS[tag];
   if (!prompt) return { ok: false, reason: 'ไม่มีคำสั่ง Gadget สำหรับแท็กนี้' };
 
-  if (cfg.engine.mode === 'A') {
+  if (!shouldUseDedicatedLane('gadgets')) {
     insertToChatInput(`[OOC: ${prompt}]`, false);
     return { ok: true, mode: 'A', message: `วางคำสั่งขอ [${tag}] ลงช่องแชทแล้ว` };
   }
 
-  // Mode B: Run off-band background generation & ingest straight into Library
+  // Hybrid / Mode B: Run on Dedicated OS Lane & ingest straight into Library
   const chat = getChat();
   const recent = chat
     .slice(-4)
@@ -194,10 +220,10 @@ export async function triggerGadget(tag) {
     .join('\n\n');
 
   const fullPrompt = `${prompt}\n\nบริบทล่าสุด:\n${recent}`;
-  const out = await runBackgroundAPI(fullPrompt, 'You are PRISMA OS Background Gadget Engine. Emit ONLY the requested Prisma tag block cleanly.');
+  const out = await runBackgroundAPI(fullPrompt, 'You are PRISMA OS Dedicated Gadget Engine. Emit ONLY the requested Prisma tag block cleanly.');
   const extracted = extractTagsFromText(out);
   if (!extracted.length) {
-    return { ok: false, mode: 'B', reason: 'โมเดลไม่ได้ส่งคืนรูปแบบแท็กที่รองรับ' };
+    return { ok: false, mode: getConfig().engine.mode, reason: 'โมเดลไม่ได้ส่งคืนรูปแบบแท็กที่รองรับ' };
   }
 
   const meta = getChatMeta();
@@ -218,26 +244,44 @@ export async function triggerGadget(tag) {
     saveChatMeta();
     bus.emit('library-updated', { added: extracted.length, bg: true });
   }
-  return { ok: true, mode: 'B', count: extracted.length };
+  return { ok: true, mode: getConfig().engine.mode, count: extracted.length };
 }
 
 /**
- * Mode B Background API Runner (ST generateRaw / Custom OpenAI-compatible endpoint).
+ * Shared runner for OS-triggered tasks (e.g., Continuity AI Date Scan, Diagnostics)
+ * Automatically respects Hybrid Dedicated Lane when enabled, else falls back to ST generateRaw.
  */
-export async function runBackgroundAPI(prompt, systemPrompt = '') {
+export async function runDedicatedTask(taskKind, prompt, systemPrompt = '') {
+  if (shouldUseDedicatedLane(taskKind)) {
+    return await runBackgroundAPI(prompt, systemPrompt);
+  }
+  return await runRawPrompt(prompt, systemPrompt);
+}
+
+/**
+ * Dedicated OS Lane API Runner (ST Current / ST Connection Profile / Custom OpenAI-Compatible Backend).
+ */
+export async function runBackgroundAPI(prompt, systemPrompt = '', maxTokens = 900) {
   const cfg = getConfig();
   const prov = cfg.engine.provider || 'st_raw';
 
-  if (prov === 'st_raw' || prov === 'st_profile') {
+  if (prov === 'st_raw') {
     return await runRawPrompt(prompt, systemPrompt);
   }
+  if (prov === 'st_profile') {
+    const prof = String(cfg.engine.profileName || '').trim();
+    if (!prof) {
+      return await runRawPrompt(prompt, systemPrompt);
+    }
+    return await runWithSTProfile(prof, prompt, systemPrompt, maxTokens);
+  }
 
-  const endpoint = String(cfg.engine.endpoint || '').trim();
+  const endpoint = normalizeApiUrl(cfg.engine.endpoint, 'chat/completions');
   const model = String(cfg.engine.model || '').trim();
   const apiKey = getLocalApiKey();
 
   if (!endpoint || !model) {
-    throw new Error('กรุณาระบุ Endpoint และชื่อ Model ในแท็บ Engine / API');
+    throw new Error('กรุณาระบุ API Endpoint และชื่อ Model ในแท็บ Engine/API');
   }
 
   const headers = { 'Content-Type': 'application/json' };
@@ -252,13 +296,62 @@ export async function runBackgroundAPI(prompt, systemPrompt = '') {
         ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
         { role: 'user', content: prompt },
       ],
-      temperature: 0.4,
+      max_tokens: maxTokens,
+      temperature: 0.35,
     }),
   });
 
-  if (!res.ok) throw new Error(`API ตอบกลับสถานะ ${res.status}`);
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`API ตอบกลับสถานะ ${res.status}${errText ? `: ${errText.slice(0, 120)}` : ''}`);
+  }
   const json = await res.json();
-  return json.choices?.[0]?.message?.content || '';
+  return json.choices?.[0]?.message?.content || json.content?.[0]?.text || '';
+}
+
+/**
+ * Sync available models directly from OpenAI-compatible GET /models endpoint.
+ */
+export async function syncBackendModels(rawEndpoint = null, rawApiKey = null) {
+  const cfg = getConfig();
+  const url = normalizeApiUrl(rawEndpoint ?? cfg.engine.endpoint, 'models');
+  if (!url) throw new Error('กรุณากรอก API Base URL ก่อนกด Sync Model');
+
+  const apiKey = rawApiKey !== null ? String(rawApiKey).trim() : getLocalApiKey();
+  const headers = { Accept: 'application/json' };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+  const res = await fetch(url, { method: 'GET', headers });
+  if (!res.ok) {
+    throw new Error(`ดึงรายชื่อโมเดลไม่สำเร็จ (HTTP ${res.status})`);
+  }
+  const json = await res.json();
+  const rawList = Array.isArray(json.data) ? json.data : Array.isArray(json.models) ? json.models : [];
+  const models = [...new Set(rawList.map((m) => String(m?.id || m?.name || m || '').replace(/^models\//, '')).filter(Boolean))].sort();
+
+  cfg.engine.cachedModels = models.slice(0, 200);
+  if (!cfg.engine.model && models.length) {
+    cfg.engine.model = models[0];
+  }
+  saveConfig();
+  return { ok: true, count: models.length, models: cfg.engine.cachedModels };
+}
+
+/**
+ * Live 1-Tap Connection Test (works for ST Current, ST Connection Profile, and Custom API Backend).
+ */
+export async function testDedicatedConnection() {
+  const t0 = performance.now();
+  const reply = await runBackgroundAPI('Reply with ONLY the word: OK', 'Connection check. Reply OK only.', 24);
+  const ms = Math.max(1, Math.round(performance.now() - t0));
+  const eng = getConfig().engine || {};
+  return {
+    ok: true,
+    ms,
+    reply: String(reply || 'OK').trim().slice(0, 60),
+    provider: eng.provider,
+    target: eng.provider === 'st_profile' ? (eng.profileName || 'ST Current') : eng.provider === 'st_raw' ? 'ST Current' : (eng.model || 'Custom'),
+  };
 }
 
 /* ── Depth Prompt Slimmer (Saves Tokens Without Hiding Cards in UI!) ── */

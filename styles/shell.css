@@ -98,6 +98,28 @@
   stroke: var(--plm-acc);
   transition: transform 0.2s var(--plm-ease);
 }
+/* Micro-Dock mode (down to 10px): generous invisible tap target for effortless mobile use */
+#plm-dock[data-micro="1"]::before,
+#plm-dock[data-micro="2"]::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 99px;
+}
+#plm-dock[data-micro="2"] {
+  border-radius: 50%;
+  background: var(--plm-acc);
+  border-color: color-mix(in srgb, var(--plm-text) 25%, var(--plm-acc));
+  box-shadow: 0 2px 10px var(--plm-shadow);
+}
+#plm-dock[data-micro="2"] .plm-dock-ico {
+  display: none !important;
+}
+#plm-dock[data-micro="2"] .plm-dock-badge {
+  top: -8px;
+  right: -8px;
+  transform: scale(0.78);
+}
 #plm-dock .plm-dock-badge {
   position: absolute;
   top: -4px;
@@ -323,6 +345,17 @@ dialog#plm-root.plm-dialog::backdrop {
   background: var(--plm-acc-g);
   border: 1px solid color-mix(in srgb, var(--plm-acc) 30%, transparent);
   letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.plm-ver-btn {
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s;
+}
+.plm-ver-btn:hover {
+  background: color-mix(in srgb, var(--plm-acc) 24%, transparent);
+  border-color: var(--plm-acc);
 }
 .plm-head-sub {
   font-size: 12px;
@@ -514,6 +547,12 @@ dialog#plm-root.plm-dialog::backdrop {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  min-width: 0;
+}
+.plm-mode-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   min-width: 0;
 }
 @media (max-width: 480px) {
@@ -836,43 +875,107 @@ dialog#plm-root.plm-dialog::backdrop {
   background: var(--plm-line);
 }
 
-/* Primary vs Child Item Row */
+/* Subtle Hairline List Row (Editorial Clean Preset Hub) */
+.plm-list-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--plm-line);
+}
 .plm-item {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 11px;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 9px 10px;
   border-radius: var(--plm-r-ctl);
-  background: var(--plm-bg);
-  border: 1px solid var(--plm-line);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--plm-line);
   cursor: pointer;
   min-width: 0;
-  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+  transition: background 0.14s, border-color 0.14s;
 }
-.plm-item.is-sub { margin-left: 10px; }
-.plm-item:hover { border-color: var(--plm-line2); }
+.plm-item:last-child { border-bottom-color: transparent; }
+.plm-item.is-sub { margin-left: 8px; padding-left: 10px; }
+.plm-item:hover { background: color-mix(in srgb, var(--plm-s2) 65%, transparent); }
 .plm-item.on {
-  background: linear-gradient(135deg, var(--plm-acc-g), color-mix(in srgb, var(--plm-acc) 5%, var(--plm-bg)));
-  border-color: color-mix(in srgb, var(--plm-acc) 45%, var(--plm-line));
+  background: color-mix(in srgb, var(--plm-acc) 9%, transparent);
+  border-color: color-mix(in srgb, var(--plm-acc) 26%, transparent);
+}
+.plm-item .plm-sw,
+.plm-item .plm-radio {
+  margin-top: 2px;
 }
 .plm-item-tx { flex: 1; min-width: 0; }
-.plm-item-name { font-size: 13px; font-weight: 600; color: var(--plm-text); line-height: 1.35; }
+.plm-item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.plm-item-name { font-size: 13px; font-weight: 600; color: var(--plm-text); line-height: 1.38; min-width: 0; overflow-wrap: anywhere; }
+.plm-item-tags { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 1px; }
+.plm-tok-tag {
+  font: 600 9.5px/1 var(--plm-font-mono);
+  padding: 3px 5px;
+  border-radius: 5px;
+  color: var(--plm-mute);
+  background: var(--plm-s2);
+  border: 1px solid var(--plm-line);
+  white-space: nowrap;
+}
+.plm-tok-tag.acc {
+  color: var(--plm-acc);
+  background: var(--plm-acc-g);
+  border-color: color-mix(in srgb, var(--plm-acc) 30%, transparent);
+}
 .plm-item-desc {
   font-size: 11.5px;
   color: var(--plm-mute);
   margin-top: 2px;
-  line-height: 1.4;
+  line-height: 1.42;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.plm-item-meta {
-  font: 500 10.5px/1.2 var(--plm-font-mono);
-  color: var(--plm-dim);
-  margin-top: 4px;
-  overflow-wrap: anywhere;
+
+/* Collapsible 1-Line Diagnostics Bar */
+.plm-diag-bar {
+  border-radius: var(--plm-r-ctl);
+  border: 1px solid var(--plm-line);
+  background: var(--plm-s1);
+  overflow: hidden;
 }
+.plm-diag-bar.warn { border-color: color-mix(in srgb, var(--plm-warn) 42%, var(--plm-line)); }
+.plm-diag-bar.ok { border-color: color-mix(in srgb, var(--plm-ok) 38%, var(--plm-line)); }
+.plm-diag-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  color: var(--plm-text);
+  font: 600 12px/1.2 var(--plm-font-sans);
+  cursor: pointer;
+  text-align: left;
+}
+.plm-diag-list {
+  border-top: 1px solid var(--plm-line);
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.plm-diag-row {
+  font-size: 12px;
+  line-height: 1.45;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--plm-line);
+}
+.plm-diag-row:last-child { border-bottom: none; padding-bottom: 0; }
 
 /* ── Routing Matrix ── */
 .plm-rt {
@@ -1307,6 +1410,105 @@ dialog#plm-root.plm-dialog::backdrop {
   height: calc(var(--plm-dock-size, 46px) * 0.46);
   stroke: var(--plm-acc);
 }
+
+/* ── Font Studio & Separated Update Log Modal ── */
+.plm-font-sample {
+  padding: 11px 13px;
+  border-radius: var(--plm-r-ctl);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--plm-acc) 8%, var(--plm-s2)), var(--plm-s2));
+  border: 1px solid var(--plm-line);
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.plm-font-sample b { font-size: 13.5px; color: var(--plm-text); }
+.plm-font-sample span { font-size: 12px; color: var(--plm-mute); line-height: 1.5; }
+.plm-font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .plm-font-grid { grid-template-columns: 1fr; }
+}
+.plm-font-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 11px;
+  border-radius: var(--plm-r-ctl);
+  border: 1px solid var(--plm-line);
+  background: var(--plm-s2);
+  color: var(--plm-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+.plm-font-card:hover { border-color: var(--plm-line2); }
+.plm-font-card.on {
+  border-color: var(--plm-acc);
+  background: linear-gradient(135deg, var(--plm-acc-g), var(--plm-s2));
+}
+.plm-font-card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.plm-font-card strong { font-size: 12.5px; font-weight: 700; }
+.plm-font-card > span { font-size: 11px; color: var(--plm-mute); line-height: 1.38; }
+
+.plm-log-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.plm-log-entry {
+  padding: 11px 12px;
+  border-radius: var(--plm-r-ctl);
+  border: 1px solid var(--plm-line);
+  background: var(--plm-s1);
+}
+.plm-log-entry-hd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.plm-log-entry-hd strong { font: 700 13px/1 var(--plm-font-mono); color: var(--plm-acc); }
+.plm-log-title { font-size: 12px; font-weight: 600; color: var(--plm-text); margin-bottom: 6px; }
+.plm-log-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.plm-log-items li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: var(--plm-mute);
+}
+.plm-log-badge {
+  font: 700 9.5px/1 var(--plm-font-sans);
+  padding: 3px 6px;
+  border-radius: 5px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--plm-acc);
+  background: var(--plm-acc-g);
+}
+.plm-log-badge.fix { color: var(--plm-ok); background: color-mix(in srgb, var(--plm-ok) 15%, transparent); }
+.plm-log-badge.ui  { color: var(--plm-warn); background: color-mix(in srgb, var(--plm-warn) 15%, transparent); }
 
 @media (prefers-reduced-motion: reduce) {
   #plm-dock, #plm-island, .plm-sheet, .plm-sw::after, .plm-sec-chev {

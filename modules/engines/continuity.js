@@ -19,12 +19,12 @@ import {
   getChat,
   getChatMeta,
   getConfig,
-  runRawPrompt,
   saveChatMeta,
   setChatVar,
   setExtPrompt,
 } from '../core/st-bridge.js';
 import { bus, clip, cmpDT, fmtD, fmtT, normTh, parseDT, partOfDay, relLabel } from '../core/utils.js';
+import { runDedicatedTask } from './dual-engine.js';
 
 let _state = null;
 
@@ -269,7 +269,7 @@ export async function inferStartDateWithAI() {
 
   const prompt = `วิเคราะห์บริบทนิยายต่อไปนี้แล้วระบุ "วันเริ่มเรื่อง" และ "ยุคสมัย" ให้แม่นยำที่สุด\nตอบเป็น JSON เท่านั้นในรูปแบบ:\n{"start_date":"YYYY-MM-DD (ค.ศ.)","era":"คำอธิบายยุคสั้นๆ 1 บรรทัด","reason":"เหตุผลสั้นๆ"}\n\n${digest.join('\n')}`;
 
-  const raw = await runRawPrompt(prompt, 'You are a precise timeline archivist. Output valid JSON only.');
+  const raw = await runDedicatedTask('continuity', prompt, 'You are a precise timeline archivist. Output valid JSON only.');
   const jsonMatch = /\{[\s\S]*\}/.exec(String(raw || ''));
   if (!jsonMatch) throw new Error('โมเดลไม่ได้ตอบกลับเป็น JSON วันที่');
   const parsed = JSON.parse(jsonMatch[0]);

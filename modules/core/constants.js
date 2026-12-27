@@ -4,9 +4,61 @@
  */
 
 export const EXT_ID = 'prisma-os';
-export const VERSION = '3.0.7';
+export const VERSION = '3.1.0';
 export const PRISMA_RE = /prisma[\s_\-]*lumin/i;
 export const CST_PID = 'pl-continuity-state';
+
+export const FONT_PRESETS = [
+  {
+    id: 'ibm',
+    name: 'IBM Plex Sans Thai',
+    vibe: 'คม หรู มินิมอลแบบบรรณาธิการ (แนะนำ)',
+    stack: "'IBM Plex Sans Thai', 'Inter', system-ui, -apple-system, sans-serif",
+    href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap',
+  },
+  {
+    id: 'anuphan',
+    name: 'Anuphan (อนุพันธ์)',
+    vibe: 'นุ่มนวลร่วมสมัย โปร่งสบายตา',
+    stack: "'Anuphan', system-ui, -apple-system, sans-serif",
+    href: 'https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap',
+  },
+  {
+    id: 'prompt',
+    name: 'Prompt (พร้อมท์)',
+    vibe: 'โค้งมนเก๋ๆ สไตล์แอปโมเดิร์น',
+    stack: "'Prompt', system-ui, -apple-system, sans-serif",
+    href: 'https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap',
+  },
+  {
+    id: 'sarabun',
+    name: 'Sarabun (สารบรรณ)',
+    vibe: 'อ่านง่ายเป็นธรรมชาติ สไตล์หน้านิยาย',
+    stack: "'Sarabun', system-ui, -apple-system, sans-serif",
+    href: 'https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap',
+  },
+  {
+    id: 'kanit',
+    name: 'Kanit (คณิต)',
+    vibe: 'ชัดเจน มีเอกลักษณ์ โมเดิร์นคมเข้ม',
+    stack: "'Kanit', system-ui, -apple-system, sans-serif",
+    href: 'https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&display=swap',
+  },
+  {
+    id: 'serif',
+    name: 'Noto Serif Thai',
+    vibe: 'คลาสสิกวรรณกรรม หรูหราอารมณ์นิยาย',
+    stack: "'Noto Serif Thai', Georgia, serif",
+    href: 'https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@400;500;600;700&display=swap',
+  },
+  {
+    id: 'system',
+    name: 'System Native (0 KB)',
+    vibe: 'ฟอนต์เครื่อง โหลดไวสุด ประหยัดแรม/เน็ต',
+    stack: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    href: '',
+  },
+];
 
 export const THEMES = [
   { id: 'obsidian',  name: 'Obsidian',  sw: '#0e0e11', acc: '#c9a7ff' },
@@ -156,16 +208,18 @@ export const DEFAULT_CONFIG = {
   theme: 'obsidian',
   style: 'editorial',
   appearance: {
+    fontId: 'ibm',         // 'ibm' | 'anuphan' | 'prompt' | 'sarabun' | 'kanit' | 'serif' | 'system'
+    customFont: '',        // optional user-installed font family name
     customAccent: '',      // '' = use theme default, or hex '#rrggbb'
     radiusPx: null,        // null = style default, or 0..26
-    fontScale: 100,        // 90..115 (%)
+    fontScale: 100,        // 85..115 (%)
     glassBlur: 24,         // 0..36 (px)
     syncCards: true,       // sync active theme/accent into Native RP cards
     performanceLite: false,// true = disable shadows, blur & animations for low-spec mobile
   },
   dock: {
     mode: 'both',       // 'floating' | 'toolbar' | 'both' (always available in ST Extensions Menu + Dock)
-    sizePx: 46,         // 32..64 (px) free-slide size
+    sizePx: 42,         // 10..64 (px) free-slide size (micro 10px supported!)
     opacity: 92,        // 15..100 (%) idle opacity
     look: 'solid',      // 'solid' | 'glass' | 'ring' | 'minimal'
     shape: 'squircle',  // 'squircle' | 'circle' | 'pill'
@@ -187,12 +241,18 @@ export const DEFAULT_CONFIG = {
     backfillDepth: 30,
   },
   engine: {
-    mode: 'A',        // 'A' (Tag Sync) | 'B' (Background API)
-    provider: 'st_raw', // 'st_raw' | 'st_profile' | 'openai' | 'gemini' | 'claude'
+    mode: 'H',          // 'A' (Tag Sync) | 'H' (Hybrid: Normal A + OS Manual Dedicated Lane) | 'B' (Full Background API)
+    provider: 'st_raw', // 'st_raw' | 'st_profile' | 'custom'
     profileName: '',
     endpoint: '',
     model: '',
-    cadence: 1,       // run Mode B every N turns
+    cachedModels: [],
+    hybrid: {
+      gadgets: true,
+      continuity: true,
+      tools: true,
+    },
+    cadence: 1,         // run Mode B every N turns
     autoGuard: true,
   },
   cognition: {

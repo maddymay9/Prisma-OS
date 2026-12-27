@@ -74,25 +74,81 @@ for (const g of EXCLUSIVE_GROUPS) {
   for (const id of g.ids) ID_TO_XG.set(id, g);
 }
 
-/* ── Structural Classification Helpers (╭, ╰, ⫘, ୨୧, ┄, ↳) ── */
+/* ── Structural Classification & Editorial Cleanup Helpers (╭, ╰, ⫘, ୨୧, ┄, ↳) ── */
+function stripDecorativeEdges(str) {
+  return String(str || '')
+    .replace(/^[╭┌╔╰└╚━═─—–\-⫘·•✦✧◈❖▸▶୨୧┄┆⋮\s]+/, '')
+    .replace(/[╮┐╗╯┘╝━═─—–\-⫘·•✦✧◈❖୨୧☆\s]+$/, '')
+    .trim();
+}
+
+function cleanDisplayTitle(rawName, id) {
+  let t = String(rawName || '').trim();
+  // Strip tree prefixes
+  t = t.replace(/^[↳└├•◦·\s]+/, '');
+  // Turn "[🧠] : THE ALL-ROUND THINKER" into "🧠 THE ALL-ROUND THINKER"
+  t = t.replace(/^\[([^\]]{1,4})\]\s*[:：\-–—]\s*/, '$1 ');
+  // Clean leftover stray decorative trailing dashes
+  t = t.replace(/\s*[─━═—]{3,}\s*$/, '').trim();
+  return t || id;
+}
+
+function cleanPreviewText(content) {
+  const raw = String(content || '').trim();
+  if (!raw) return '';
+  // Prefer extracting readable Thai/EN note inside leading {{// ... }} comment (without raw braces!)
+  const commentM = /^\{\{\/\/\s*([\s\S]*?)\s*\}\}/.exec(raw);
+  if (commentM && commentM[1]) {
+    const cleaned = commentM[1].replace(/\s+/g, ' ').trim();
+    if (cleaned.length >= 6) return cleaned.slice(0, 120);
+  }
+  // Otherwise strip ST macros/HTML comments and show clean summary
+  return raw
+    .replace(/\{\{\/\/[\s\S]*?\}\}/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/[#*`<>[\]]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110);
+}
+
+function isDecorativeSeparator(name, content) {
+  const n = String(name || '').trim();
+  const c = String(content || '').trim();
+  if (/^[⫘─━═—–\-]{3,}/.test(n) || /^[\s─━═⫘·•.*~☆★✧✦˚₊⚤⚟❧❀⊱⊰⌜⌞⌟⌝]+$/.test(n)) {
+    return true;
+  }
+  // Empty-content decorative spacer (e.g. "⚤ ⚟ · · · · · ☆" with 0 chars)
+  if (c.length === 0) {
+    const wordChars = (n.match(/[A-Za-z0-9\u0E00-\u0E7F]/g) || []).length;
+    if (wordChars < 2) return true;
+  }
+  return false;
+}
+
 function classifyEntry(name, content = '', id = '') {
   const n = String(name || '').trim();
   const c = String(content || '').trim();
 
   if (/^[╭┌╔]/.test(n) || /^━━+/.test(n) || /^══+/.test(n)) {
-    return { kind: 'section', title: n.replace(/^[╭┌╔━═\s]+/, '').replace(/[╮┐╗━═\s]+$/, '').trim() || n };
+    return { kind: 'section', title: stripDecorativeEdges(n) || n };
   }
   if (/^[╰└╚]/.test(n)) {
     return { kind: 'section-end', title: n };
   }
-  if (/^[⫘─━═—–\-]{3,}/.test(n) || /^[\s─━═⫘·•]+$/.test(n)) {
+  if (isDecorativeSeparator(n, c)) {
     return { kind: 'divider', title: n };
   }
-  if (/^(?:୨୧|✦|◈|❖|▸|▶)/.test(n)) {
-    return { kind: 'subgroup', title: n.replace(/^(?:୨୧|✦|◈|❖|▸|▶)\s*/, '').replace(/\s*(?:୨୧|✦|◈|❖)$/, '').trim() || n };
+  if (/^[—–\-─━═\s]*(?:୨୧|✦|✧|◈|❖|▸|▶)/.test(n)) {
+    const clean = stripDecorativeEdges(n) || n;
+    // Short dash-wrapped tier labels like "— ✦ FULL · ละเอียด (...) ──" render as sleek hints
+    if (/^[—–\-─━═]/.test(n) && !c) {
+      return { kind: 'hint', title: clean };
+    }
+    return { kind: 'subgroup', title: clean };
   }
-  if (/^[┄┆⋮ℹ💡★]|^\[INFO\]|^หมายเหตุ/i.test(n) || (!c && /^[┄·•\-]/.test(n))) {
-    return { kind: 'hint', title: n.replace(/^[┄┆⋮\s]+/, '').trim() || n };
+  if (/^[┄┆⋮ℹ💡★]|^\[INFO\]|^หมายเหตุ/i.test(n) || (!c && /^[┄·•\-—–─]/.test(n))) {
+    return { kind: 'hint', title: stripDecorativeEdges(n) || n };
   }
 
   const isSub = /^(?:↳|└|├|•|◦|·|—|–|\s{2,})/.test(name || '') || /\b(sub|freq|tone|addon|spice)\b/i.test(id);
@@ -100,7 +156,7 @@ function classifyEntry(name, content = '', id = '') {
   const thinker = THINKER_CATALOG[id] || null;
   return {
     kind: 'item',
-    title: n.replace(/^[↳└├•◦·\s]+/, '').trim() || id,
+    title: cleanDisplayTitle(n, id),
     isSub,
     xg: xg ? xg.id : null,
     xgLabel: xg ? xg.label : '',
@@ -166,7 +222,7 @@ export async function scanPreset() {
     const info = classifyEntry(p.name, p.content, id);
 
     if (info.kind === 'section') {
-      if (curSec.items.length > 0) sections.push(curSec);
+      if (curSec.totalCount > 0) sections.push(curSec);
       curSec = {
         id: `sec-${idx}`,
         title: info.title,
@@ -183,7 +239,8 @@ export async function scanPreset() {
       continue;
     }
     if (info.kind === 'divider') {
-      curSec.items.push({ kind: 'divider', id, title: info.title });
+      // Only keep subtle divider inside sections that already have items
+      if (curSec.items.length > 0) curSec.items.push({ kind: 'divider', id, title: info.title });
       continue;
     }
     if (info.kind === 'subgroup') {
@@ -196,9 +253,11 @@ export async function scanPreset() {
       continue;
     }
 
+    const chars = String(p.content || '').length;
     const item = {
       kind: 'item',
       id,
+      sectionId: curSec.id,
       name: info.title,
       rawName: p.name || id,
       role: p.role || 'system',
@@ -208,8 +267,9 @@ export async function scanPreset() {
       xg: info.xg,
       xgLabel: info.xgLabel,
       thinker: info.thinker,
-      chars: String(p.content || '').length,
-      preview: String(p.content || '').replace(/\s+/g, ' ').trim().slice(0, 140),
+      chars,
+      estTok: Math.max(0, Math.round(chars / 4)),
+      preview: cleanPreviewText(p.content),
       orderIndex: idx,
     };
 
@@ -226,7 +286,7 @@ export async function scanPreset() {
     curSec.items.push(item);
   }
 
-  if (curSec.items.length > 0) sections.push(curSec);
+  if (curSec.totalCount > 0) sections.push(curSec);
 
   const diagnostics = computeDiagnostics(active.data, byId, activeThinkers);
 
@@ -280,8 +340,8 @@ function computeDiagnostics(data, byId, activeThinkers) {
       code: 'PREFILL_PROXY_RISK',
       title: 'ตรวจพบ assistant_prefill (<prisma_cot>) ในพรีเซ็ต',
       detail: cfg.cognition.proxySafe
-        ? 'Proxy-Safe กำลังระงับ prefill อัตโนมัติตอนส่งออกเพื่อป้องกันพร็อกซีกลืนแท็กและกินเนื้อเรื่อง'
-        : 'แนะนำให้เปิด Proxy-Safe ในแท็บ Cognition เพื่อกันพร็อกซีตัด prefill ทิ้ง',
+        ? 'Proxy-Safe กำลังระงับ prefill อัตโนมัติตอนส่งออก (แนะนำตรวจเมนู Aa → Miscellaneous → Start Reply With ใน ST ให้เว้นว่างด้วยหากใช้ Proxy)'
+        : 'แนะนำเปิด Proxy-Safe ในแท็บ Cognition และเว้นว่างช่อง Start Reply With ในเมนู Aa ของ ST เพื่อกันพร็อกซีตัด prefill ทิ้ง',
     });
   }
 
@@ -338,6 +398,40 @@ export async function togglePromptItem(id, desiredState = null) {
   return { ok: true, id, enabled: next, autoOff: off.filter((x) => x !== id) };
 }
 
+function patchLastScanInPlace(onIds, offIds) {
+  if (!_lastScan || !_lastScan.ok) return;
+  const onSet = new Set(onIds);
+  const offSet = new Set(offIds);
+
+  for (const id of onSet) {
+    const it = _lastScan.byId.get(id);
+    if (it && !it.enabled) it.enabled = true;
+  }
+  for (const id of offSet) {
+    const it = _lastScan.byId.get(id);
+    if (it && it.enabled) it.enabled = false;
+  }
+
+  let enabledTotal = 0;
+  const activeThinkers = [];
+  for (const sec of _lastScan.sections) {
+    let secOn = 0;
+    for (const entry of sec.items) {
+      if (entry.kind !== 'item') continue;
+      if (entry.enabled) {
+        secOn++;
+        enabledTotal++;
+        if (entry.thinker) {
+          activeThinkers.push({ ...entry.thinker, identifier: entry.id, name: entry.name });
+        }
+      }
+    }
+    sec.onCount = secOn;
+  }
+  _lastScan.enabledCount = enabledTotal;
+  _lastScan.activeThinkers = activeThinkers;
+}
+
 export async function applyMutation(onIds = [], offIds = []) {
   const scan = _lastScan || (await scanPreset());
   // Record undo snapshot
@@ -355,7 +449,8 @@ export async function applyMutation(onIds = [], offIds = []) {
   }
 
   await updatePresetPrompts(onIds, offIds);
-  await scanPreset();
+  // Instant < 0.2ms in-place update instead of cloning & re-scanning 247 prompts!
+  patchLastScanInPlace(onIds, offIds);
   return true;
 }
 
@@ -367,7 +462,7 @@ export async function undoLastMutation() {
   const snap = _undoStack.pop();
   if (!snap) return false;
   await updatePresetPrompts(snap.on, snap.off);
-  await scanPreset();
+  patchLastScanInPlace(snap.on, snap.off);
   return true;
 }
 

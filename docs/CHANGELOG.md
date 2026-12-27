@@ -1,5 +1,29 @@
 # Changelog — PRISMA OS
 
+## [3.1.0] — Hybrid Dedicated Lane, Font Studio, Zero-OOM Termux Engine, 10px Micro-Dock & Update Log
+### Added
+- **3-Mode Engine (`Mode A` / `Mode H · Hybrid` / `Mode B`)**:
+  - New **Hybrid Mode (`H`, default)**: Normal RP turns stay on Mode A (0 extra API calls), while OS-triggered actions (on-demand Gadgets, Continuity AI start-date scan, utility tools) route through a configurable **Dedicated OS Lane**.
+  - Supports **SillyTavern Connection Profiles** natively via `ConnectionManagerRequestService.sendRequest()` (ST 1.12+, zero active-chat side effects) OR a **Custom OpenAI-Compatible API Backend** with quick URL presets, local-only API key storage (`localStorage`), live `GET /models` **Sync Model** dropdown, and 1-tap **Test Connection** with latency readout.
+- **Font Studio (`ธีม & ระบบ` Tab)**:
+  - 7 curated Thai + English font presets (`IBM Plex Sans Thai`, `Anuphan`, `Prompt`, `Sarabun`, `Kanit`, `Noto Serif Thai`, and zero-overhead `System Native`) plus optional custom font family input and live Thai/EN sample preview.
+  - Dynamically loads ONLY the chosen Google Font stylesheet (and skips network font fetches entirely in Performance Lite / System Native mode).
+- **Separated Update Log Modal (`modules/core/changelog-data.js`)**:
+  - Clickable version badge (`v3.1.0`) in the header and dedicated `เวอร์ชัน & ประวัติอัปเดต` card in Settings display **PRISMA OS (Extension)** version & release date separately from **PRISMA LUMINARY Preset** detected version vs recommended `v18.8 Clean`.
+- **10px Micro Floating Dock**:
+  - Lowered dock size slider minimum from `32px` down to `10px`. Below `24px`, the dock switches to a clean minimal dot with an invisible `inset: -14px` touch target so it remains effortless to tap on mobile.
+
+### Changed
+- **Editorial Preset Hub Redesign (`tab-hub.js`)**:
+  - Replaced boxed rows with sleek hairline list items, stripped raw `{{// ... }}` macro clutter & noisy UUID lines, added compact token badges, and collapsed Diagnostics into a slim 1-line expandable bar.
+
+### Fixed
+- **Termux / Mobile Chrome OOM & Lag Elimination**:
+  - Eliminated heavy preset deep-cloning & immediate disk-write loops on toggle by mutating live `ctx.chatCompletionSettings` in-place, debouncing `savePreset(..., { skipUpdate: true })` (`1.2s`), suppressing self-triggered `OAI_PRESET_CHANGED_AFTER` re-scans, patching only toggled Preset Hub rows in-place, and freeing `.plm-body` DOM immediately inside `closeSheet()`.
+  - Short-circuited `onMessageRendered` RAF scheduling whenever `nativeRenderer` is disabled.
+- **Decorative Separator Classification (`preset-hub.js`)**:
+  - Filtered 0-char decorative divider/symbol prompts (e.g. `⚤ ⚟ · · · · ☆`) out of `โครงสร้างหลัก (Core)` and skipped empty sections (`totalCount === 0`).
+
 ## [3.0.7] — SillyCore-Aligned Real SillyTavern Stability, Top-Layer `<dialog>` & Instant Zero-Lag Open
 ### Fixed
 - **Modal Visibility & Stacking Guarantee (SillyCore Top-Layer Pattern)**:
