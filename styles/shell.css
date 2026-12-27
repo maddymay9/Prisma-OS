@@ -6,7 +6,7 @@
 /* ── Magnetic Floating Dock (Free Size, Free Opacity, 4 Looks, 3 Shapes, Edge-Tuck) ── */
 #plm-dock {
   position: fixed;
-  z-index: 99990;
+  z-index: 2147483500;
   right: 12px;
   top: 46%;
   width: var(--plm-dock-size, 46px);
@@ -150,7 +150,7 @@
 /* ── Non-Intrusive Dynamic Island (below ST top bar on mobile) ── */
 #plm-island {
   position: fixed;
-  z-index: 99992;
+  z-index: 2147483550;
   top: 56px;
   left: 50%;
   transform: translateX(-50%) translateY(-16px);
@@ -192,22 +192,40 @@
 .plm-isl-detail ul { margin: 8px 0; padding-left: 18px; line-height: 1.55; }
 .plm-isl-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 
-/* ── Main Shell Overlay ── */
-#plm-root {
-  position: fixed;
-  inset: 0;
-  z-index: 99995;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: var(--plm-scrim);
-  font-family: var(--plm-font-sans);
-  color: var(--plm-text);
-  box-sizing: border-box;
+/* ── Main Shell Overlay (Native Top-Layer <dialog>, SillyCore-proven!) ── */
+dialog#plm-root.plm-dialog {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  padding: 16px !important;
+  border: none !important;
+  background: transparent !important;
+  overflow: hidden !important;
+  z-index: 2147483600 !important;
+  font-family: var(--plm-font-sans) !important;
+  color: var(--plm-text) !important;
+  box-sizing: border-box !important;
   -webkit-font-smoothing: antialiased;
 }
-#plm-root.open { display: flex; }
+dialog#plm-root.plm-dialog:not([open]) {
+  display: none !important;
+}
+dialog#plm-root.plm-dialog[open] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: none !important;
+}
+dialog#plm-root.plm-dialog::backdrop {
+  background: var(--plm-scrim) !important;
+}
 #plm-root *, #plm-root *::before, #plm-root *::after { box-sizing: border-box; }
 
 .plm-sheet {
@@ -223,7 +241,6 @@
   overflow: hidden;
   position: relative;
   contain: layout style;
-  animation: plm-pop 0.18s var(--plm-ease);
 }
 .plm-sheet::before {
   content: "";
@@ -238,13 +255,11 @@
 }
 .plm-sheet > * { position: relative; z-index: 1; }
 
-@keyframes plm-pop {
-  from { opacity: 0; transform: translateY(12px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 @media (max-width: 640px) {
-  #plm-root { padding: 0; align-items: flex-end; }
+  dialog#plm-root.plm-dialog {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
   .plm-sheet {
     width: 100vw;
     height: 92dvh;

@@ -3,9 +3,12 @@
  * SillyTavern Toolbar Shortcut, Dynamic Theme/Accent Engine & Logical 9-Tab Navigation
  */
 
+import { VERSION } from '../core/constants.js';
 import { getConfig, saveConfig } from '../core/st-bridge.js';
 import { bus, esc } from '../core/utils.js';
-import { getLibrarySnapshot } from '../engines/dual-engine.js';
+import { getContinuityState, rebuildContinuity } from '../engines/continuity.js';
+import { analyzeStagnation } from '../engines/director.js';
+import { backfillLibrary, getLibrarySnapshot } from '../engines/dual-engine.js';
 import { getLastScan, scanPreset } from '../engines/preset-hub.js';
 import { renderCognitionTab } from './tabs/tab-cognition.js';
 import { renderContinuityTab } from './tabs/tab-continuity.js';
@@ -58,6 +61,7 @@ let _isOpen = false;
 let _islandTimer = null;
 let _snackTimer = null;
 let _tuckTimer = null;
+let _menuRetryTimer = null;
 let _unsubs = [];
 let _initOpts = {};
 
@@ -176,7 +180,7 @@ export function applyDockStyle() {
   syncToolbarShortcut(mode === 'toolbar' || mode === 'both');
 }
 
-/* ── SillyTavern Extensions Menu / Toolbar Shortcut ── */
+/* ── SillyTavern Extensions Menu / Toolbar Shortcut (SillyCore Pattern) ── */
 function syncToolbarShortcut(shouldShow) {
   if (!shouldShow) {
     if (_toolbarBtnEl) {
@@ -189,17 +193,30 @@ function syncToolbarShortcut(shouldShow) {
   const host =
     _initOpts.toolbarMount ||
     document.querySelector('#prisma-st-toolbar-slot') ||
-    document.querySelector('#extensionsMenu');
+    document.getElementById('extensionsMenu');
 
   if (!host) return;
 
   if (!_toolbarBtnEl || !_toolbarBtnEl.isConnected) {
-    _toolbarBtnEl = document.createElement('button');
+    const existing = document.getElementById('plm-st-toolbar-btn');
+    if (existing) existing.remove();
+    _toolbarBtnEl = document.createElement('div');
     _toolbarBtnEl.id = 'plm-st-toolbar-btn';
-    _toolbarBtnEl.type = 'button';
-    _toolbarBtnEl.className = 'plm-st-menu-item list-group-item flex-container flexGap5';
+    _toolbarBtnEl.setAttribute('role', 'button');
+    _toolbarBtnEl.tabIndex = 0;
+    _toolbarBtnEl.className = 'plm-st-menu-item list-group-item flex-container flexGap5 interactable';
     _toolbarBtnEl.innerHTML = `${DOCK_ICONS.prism}<span>PRISMA OS</span><span class="plm-st-menu-badge">v3</span>`;
-    _toolbarBtnEl.addEventListener('click', () => openSheet());
+    _toolbarBtnEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openSheet();
+    });
+    _toolbarBtnEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openSheet();
+      }
+    });
     host.appendChild(_toolbarBtnEl);
   }
 }
@@ -325,24 +342,28 @@ export function openModal({ title, bodyHTML, confirmLabel = 'ตกลง', hide
   wrap.classList.add('show');
 }
 
-/* ── Lazy Mount Main Sheet ── */
+/* ── Lazy Mount Main Sheet as Native Top-Layer <dialog> (SillyCore Pattern) ── */
 function ensureSheetMounted() {
-  if (_rootEl) return;
-  _rootEl = document.createElement('div');
+  if (_rootEl && _rootEl.isConnected) return;
+  const stale = document.getElementById('plm-root');
+  if (stale) stale.remove();
+
+  _rootEl = document.createElement('dialog');
   _rootEl.id = 'plm-root';
+  _rootEl.className = 'plm-dialog';
   _rootEl.innerHTML = `
-    <div class="plm-sheet" role="dialog" aria-label="PRISMA OS">
+    <div class="plm-sheet" role="document" aria-label="PRISMA OS">
       <header class="plm-head">
         <div class="plm-brand-mark">${DOCK_ICONS.prism}</div>
         <div class="plm-head-tx">
-          <div class="plm-head-title">PRISMA OS <span class="plm-ver-tag">v3.0</span></div>
-          <div class="plm-head-sub">กำลังโหลดข้อมูล...</div>
+          <div class="plm-head-title">PRISMA OS <span class="plm-ver-tag">v${esc(VERSION)}</span></div>
+          <div class="plm-head-sub">พร้อมเชื่อมต่อพรีเซ็ต PRISMA LUMINARY</div>
         </div>
-        <button class="plm-ibtn" data-act="close" title="ปิดหน้าต่าง">✕</button>
+        <button type="button" class="plm-ibtn" data-act="close" title="ปิดหน้าต่าง">✕</button>
       </header>
       <nav class="plm-tabs" role="tablist">
         ${TABS.map(
-          (t) => `<button class="plm-tab" role="tab" data-tab="${t.id}">${t.icon}<span>${esc(t.label)}</span></button>`
+          (t) => `<button type="button" class="plm-tab" role="tab" data-tab="${t.id}">${t.icon}<span>${esc(t.label)}</span></button>`
         ).join('')}
       </nav>
       <main class="plm-body"></main>
@@ -350,8 +371,15 @@ function ensureSheetMounted() {
       <div class="plm-snack" role="status"></div>
     </div>`;
 
+  // Backdrop click on <dialog> closes cleanly
   _rootEl.addEventListener('click', (e) => {
     if (e.target === _rootEl) closeSheet();
+  });
+  // Native ESC key / cancel event keeps _isOpen synced
+  _rootEl.addEventListener('close', () => {
+    _isOpen = false;
+    _rootEl?.classList.remove('open');
+    scheduleDockTuck(2000);
   });
   _rootEl.querySelector('[data-act="close"]')?.addEventListener('click', closeSheet);
   _rootEl.querySelectorAll('.plm-tab[data-tab]').forEach((btn) => {
@@ -370,15 +398,34 @@ export function selectTab(tabId) {
   _rootEl.querySelectorAll('.plm-tab').forEach((b) => {
     const isOn = b.getAttribute('data-tab') === _activeTab;
     b.classList.toggle('on', isOn);
-    if (isOn) {
-      b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    if (isOn && typeof b.scrollIntoView === 'function') {
+      try {
+        b.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+      } catch (_) {}
     }
   });
 
   const body = _rootEl.querySelector('.plm-body');
   if (body) {
     body.scrollTop = 0;
-    tab.render(body, uiApi);
+    try {
+      // Lazy-hydrate heavy tabs on demand instead of slowing down SillyTavern boot!
+      if (_activeTab === 'library' && getLibrarySnapshot().total === 0) {
+        backfillLibrary();
+      } else if (_activeTab === 'director') {
+        analyzeStagnation();
+      } else if (_activeTab === 'continuity' && !getContinuityState()) {
+        rebuildContinuity()
+          .then(() => {
+            if (_isOpen && _activeTab === 'continuity') renderContinuityTab(body, uiApi);
+          })
+          .catch(() => {});
+      }
+      tab.render(body, uiApi);
+    } catch (err) {
+      console.error(`[PRISMA OS] tab "${_activeTab}" render error:`, err);
+      body.innerHTML = `<div class="plm-box"><div class="plm-box-title">ไม่สามารถแสดงแท็บนี้ได้ชั่วคราว</div><p class="plm-meta">${esc(err?.message || String(err))}</p></div>`;
+    }
   }
 }
 
@@ -389,6 +436,20 @@ export function openSheet(tabId = null) {
     clearTimeout(_tuckTimer);
     _dockEl?.classList.remove('tucked');
     _rootEl.classList.add('open');
+
+    // Open in browser native Top Layer via <dialog>.showModal() (above ALL SillyTavern layers!)
+    if (typeof _rootEl.showModal === 'function') {
+      if (!_rootEl.open) {
+        try {
+          _rootEl.showModal();
+        } catch (_) {
+          _rootEl.setAttribute('open', '');
+        }
+      }
+    } else {
+      _rootEl.setAttribute('open', '');
+    }
+
     refreshHeader();
     selectTab(tabId || _activeTab);
 
@@ -412,6 +473,15 @@ export function closeSheet() {
   if (!_rootEl) return;
   _isOpen = false;
   _rootEl.classList.remove('open');
+  if (typeof _rootEl.close === 'function' && _rootEl.open) {
+    try {
+      _rootEl.close();
+    } catch (_) {
+      _rootEl.removeAttribute('open');
+    }
+  } else {
+    _rootEl.removeAttribute('open');
+  }
   scheduleDockTuck(2000);
 }
 
@@ -533,6 +603,13 @@ export function initShell(options = {}) {
   mountIsland();
   refreshDockBadge();
 
+  // 1-shot safety retry if SillyTavern mounts #extensionsMenu slightly after jQuery ready
+  clearTimeout(_menuRetryTimer);
+  _menuRetryTimer = setTimeout(() => {
+    const mode = getConfig().dock?.mode || 'both';
+    syncToolbarShortcut(mode === 'toolbar' || mode === 'both');
+  }, 900);
+
   _unsubs.push(
     bus.on('snack', ({ msg, kind }) => snack(msg, kind)),
     bus.on('library-updated', () => refreshDockBadge()),
@@ -566,6 +643,7 @@ export function destroyShell() {
   clearTimeout(_islandTimer);
   clearTimeout(_snackTimer);
   clearTimeout(_tuckTimer);
+  clearTimeout(_menuRetryTimer);
   _unsubs.forEach((fn) => fn());
   _unsubs = [];
   _dockEl?.remove();

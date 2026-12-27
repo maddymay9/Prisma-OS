@@ -50,7 +50,11 @@ export default function App() {
   const legacyRegexRef = useRef(createSandboxLegacyRegexes());
   const chatRef = useRef<SandboxMessage[]>(messages);
   const metaRef = useRef<Record<string, any>>({});
-  const settingsRef = useRef<Record<string, any>>({});
+  const settingsRef = useRef<Record<string, any>>({
+    'prisma-os': {
+      routing: { nativeRenderer: true },
+    },
+  });
   const extPromptsRef = useRef<Record<string, string>>({});
   const toolbarSlotRef = useRef<HTMLDivElement | null>(null);
 

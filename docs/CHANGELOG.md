@@ -1,5 +1,18 @@
 # Changelog — PRISMA OS
 
+## [3.0.7] — SillyCore-Aligned Real SillyTavern Stability, Top-Layer `<dialog>` & Instant Zero-Lag Open
+### Fixed
+- **Modal Visibility & Stacking Guarantee (SillyCore Top-Layer Pattern)**:
+  - Migrated `#plm-root` from a plain `<div>` to a native HTML5 `<dialog id="plm-root" class="plm-dialog">` opened via `showModal()` (`z-index: 2147483600 !important`), rendering in the browser's Top Layer immune to SillyTavern themes, drawers, and `#movingDivs` stacking contexts.
+  - Raised `#plm-dock` (`2147483500`) and `#plm-island` (`2147483550`) above all SillyTavern chrome, and added error boundaries inside `openSheet()` and `selectTab()`.
+- **SillyTavern Boot Lifecycle & Menu Launcher**:
+  - Switched real SillyTavern auto-boot from race-prone `APP_READY` to the proven `window.jQuery(...)` boot pattern with `loading_order: 50` and `minimum_client_version: "1.12.0"` in `manifest.json`.
+  - Changed default `dock.mode` to `'both'` and matched SillyTavern's native `#extensionsMenu` item structure (`list-group-item flex-container flexGap5 interactable`) with a 1-shot delayed mount retry so PRISMA OS is always launchable from SillyTavern's Extensions wand menu (`🧩 Extensions → PRISMA OS`) as well as the Floating Dock.
+- **Eliminated Open Freeze & Idle Lag on Mobile SillyTavern**:
+  - **Lazy-Collapsed Preset Hub (`tab-hub.js`)**: Sections now default to collapsed (`_expanded = new Set()`), rendering only ~10 section headers (`< 50` DOM nodes) instead of all 247 prompts (`~1,800` DOM nodes + 247 listeners) at once on open, with a single delegated click handler and debounced search that preserves Android keyboard focus.
+  - **Zero-Overhead Real ST Boot**: Removed boot-time chat/lorebook crawls in real SillyTavern (`index.js`); heavy tabs (`Library`, `Continuity`, `Director`) hydrate lazily on demand when opened.
+  - **Safe First-Install Card Engine Default**: Set `DEFAULT_CONFIG.routing.nativeRenderer = false` so real SillyTavern starts in 100% zero-collision Classic Regex mode until the user taps `✨ การ์ดแบบใหม่` in `Routing` (while AI Studio Sandbox preview keeps Native Cards active out of the box).
+
 ## [3.0.6] — Performance Lite Mode & Cleaner Chat Composer
 ### Added
 - **1-Click Performance Lite Toggle (`ธีม & ระบบ` Tab)**: Sets `:root[data-plm-perf="lite"]` to disable all box-shadows, `backdrop-filter` blurs, filters, transitions, ambient glow, and card animations across Shell, Floating Dock, Island, and all 23 Native RP Cards for low-spec mobile devices.

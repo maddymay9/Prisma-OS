@@ -1,12 +1,13 @@
 {
   "display_name": "PRISMA OS",
-  "loading_order": 12,
+  "loading_order": 50,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "Prisma Luminary Team",
-  "version": "3.0.0",
+  "version": "3.0.7",
+  "minimum_client_version": "1.12.0",
   "homePage": "https://github.com/prisma-luminary/prisma-os",
   "auto_update": true
 }

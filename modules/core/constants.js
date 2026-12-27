@@ -4,7 +4,7 @@
  */
 
 export const EXT_ID = 'prisma-os';
-export const VERSION = '3.0.0';
+export const VERSION = '3.0.7';
 export const PRISMA_RE = /prisma[\s_\-]*lumin/i;
 export const CST_PID = 'pl-continuity-state';
 
@@ -164,7 +164,7 @@ export const DEFAULT_CONFIG = {
     performanceLite: false,// true = disable shadows, blur & animations for low-spec mobile
   },
   dock: {
-    mode: 'floating',   // 'floating' | 'toolbar' | 'both'
+    mode: 'both',       // 'floating' | 'toolbar' | 'both' (always available in ST Extensions Menu + Dock)
     sizePx: 46,         // 32..64 (px) free-slide size
     opacity: 92,        // 15..100 (%) idle opacity
     look: 'solid',      // 'solid' | 'glass' | 'ring' | 'minimal'
@@ -177,7 +177,7 @@ export const DEFAULT_CONFIG = {
   },
   routing: {
     preset: 'hybrid', // 'hybrid' | 'allos' | 'allchat'
-    nativeRenderer: true,
+    nativeRenderer: false, // Safe zero-collision default in real ST; enable 1-tap in Routing tab
     promptSlimmer: true,
     promptKeepDepth: 2,
     mods: {},

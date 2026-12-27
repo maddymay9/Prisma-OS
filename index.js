@@ -6,7 +6,7 @@
  */
 
 import { VERSION } from './modules/core/constants.js';
-import { getChat, getSTEvents, isSandbox, loadConfig } from './modules/core/st-bridge.js';
+import { getChat, getConfig, getSTEvents, isSandbox, loadConfig } from './modules/core/st-bridge.js';
 import { debounce } from './modules/core/utils.js';
 import { handlePromptReady, processReceivedMessage } from './modules/engines/cognition.js';
 import { rebuildContinuity } from './modules/engines/continuity.js';
@@ -87,20 +87,18 @@ export async function bootPrismaOS(options = {}) {
     analyzeStagnation();
   }, 280);
 
-  const onChatChanged = debounce(async () => {
-    await scanPreset();
-    backfillLibrary();
-    await rebuildContinuity();
-    analyzeStagnation();
-    hydrateVisibleChat();
+  const onChatChanged = debounce(() => {
     _ui?.refreshHeader();
     _ui?.refreshDockBadge();
-  }, 260);
+    if (getConfig().routing?.nativeRenderer) {
+      hydrateVisibleChat();
+    }
+  }, 300);
 
   const onPresetChanged = debounce(async () => {
     await scanPreset();
     _ui?.refreshHeader();
-  }, 240);
+  }, 300);
 
   if (eventSource && eventTypes) {
     bindSTEvent(eventSource, eventTypes.CHAT_COMPLETION_PROMPT_READY || 'chat_completion_prompt_ready', onPrompt);
@@ -119,28 +117,17 @@ export async function bootPrismaOS(options = {}) {
     bindSTEvent(eventSource, eventTypes.OAI_PRESET_CHANGED_AFTER || 'oai_preset_changed_after', onPresetChanged);
   }
 
-  // Defer initial sync slightly so SillyTavern finishes painting first (zero startup lag!)
-  const scheduleInitialSync = () => {
-    const run = async () => {
-      try {
-        await scanPreset();
-        backfillLibrary();
-        await rebuildContinuity();
-        analyzeStagnation();
-        hydrateVisibleChat();
-        _ui?.refreshHeader();
-        _ui?.refreshDockBadge();
-      } catch (e) {
-        console.warn('[PRISMA OS] initial sync warning:', e);
-      }
-    };
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(() => run(), { timeout: 600 });
-    } else {
-      setTimeout(run, 160);
-    }
-  };
-  scheduleInitialSync();
+  // Zero-overhead startup in real SillyTavern: only run eager sync inside Sandbox preview!
+  // In real ST, Preset/Library/Continuity scan lazily when you open PRISMA OS or receive a turn.
+  if (isSandbox()) {
+    await scanPreset();
+    backfillLibrary();
+    await rebuildContinuity();
+    analyzeStagnation();
+    hydrateVisibleChat();
+    _ui?.refreshHeader();
+    _ui?.refreshDockBadge();
+  }
 
   if (typeof window !== 'undefined') {
     window.PrismaOS = {
@@ -174,14 +161,24 @@ export function teardownPrismaOS() {
   _ui = null;
 }
 
-// Auto-boot ONLY when loaded inside real SillyTavern (not when imported by Vite sandbox)
-if (typeof window !== 'undefined' && window.SillyTavern && typeof window.SillyTavern.getContext === 'function') {
-  const ctx = window.SillyTavern.getContext();
-  if (ctx?.eventSource && ctx?.eventTypes?.APP_READY) {
-    ctx.eventSource.once(ctx.eventTypes.APP_READY, () => bootPrismaOS());
-  } else if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => bootPrismaOS());
-  } else {
-    bootPrismaOS();
+// Auto-boot ONLY when loaded inside real SillyTavern (proven SillyCore jQuery pattern)
+if (typeof window !== 'undefined') {
+  const tryBootST = () => {
+    if (window.SillyTavern && typeof window.SillyTavern.getContext === 'function') {
+      try {
+        bootPrismaOS();
+      } catch (err) {
+        console.error('[PRISMA OS] boot failed:', err);
+      }
+    }
+  };
+  if (typeof window.jQuery === 'function') {
+    window.jQuery(tryBootST);
+  } else if (window.SillyTavern && typeof window.SillyTavern.getContext === 'function') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', tryBootST);
+    } else {
+      tryBootST();
+    }
   }
 }
