@@ -4,7 +4,7 @@
  */
 
 export const EXT_ID = 'prisma-os';
-export const VERSION = '3.1.0';
+export const VERSION = '3.2.0';
 export const PRISMA_RE = /prisma[\s_\-]*lumin/i;
 export const CST_PID = 'pl-continuity-state';
 
@@ -266,7 +266,7 @@ export const DEFAULT_CONFIG = {
     silentHeal: true,
     autoRetry: false,
     retryMax: 1,
-    islandToast: 'calm',     // 'calm' | 'dock_only' | 'off'
+    islandToast: 'all',      // 'all' | 'warn_only' | 'dock_only' | 'off'
     drawer: {
       enabled: true,
       label: 'Prisma Mind',

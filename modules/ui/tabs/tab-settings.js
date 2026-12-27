@@ -7,8 +7,8 @@ import { OS_RELEASE_DATE, RECOMMENDED_PRESET_VERSION, detectPresetVersion } from
 import { DEFAULT_CONFIG, FONT_PRESETS, STYLES, THEMES, VERSION } from '../../core/constants.js';
 import { getActivePreset, getConfig, saveConfig } from '../../core/st-bridge.js';
 import { clone, deepMerge, esc } from '../../core/utils.js';
-import { getLastScan } from '../../engines/preset-hub.js';
-import { downloadJsonFile, upgradePrismaPreset } from '../../engines/preset-migrator.js';
+import { getLastScan, scanPreset } from '../../engines/preset-hub.js';
+import { autoUpdateAndSwitchPreset, downloadJsonFile, upgradePrismaPreset } from '../../engines/preset-migrator.js';
 import { DOCK_ICONS } from '../shell.js';
 
 const QUICK_ACCENTS = [
@@ -322,8 +322,10 @@ export function renderSettingsTab(container, ui) {
         <div class="plm-sw" id="plm-mig-off-rx" data-on="0"></div>
       </div>
       <div class="plm-toolbar">
-        <button class="plm-btn acc" data-act="mig-active">อัปเกรดพรีเซ็ตที่ใช้อยู่แล้วดาวน์โหลด</button>
-        <button class="plm-btn" data-act="mig-file">เลือกไฟล์ .json มาอัปเกรด</button>
+        <button type="button" class="plm-btn acc" data-act="mig-auto-switch">⚡ อัปเดตและสลับใช้ใน ST อัตโนมัติ</button>
+        <button type="button" class="plm-btn" data-act="mig-official-switch">โหลดชุดทางการ v18.8 Clean เข้า ST</button>
+        <button type="button" class="plm-btn" data-act="mig-active">ส่งออกไฟล์ .json</button>
+        <button type="button" class="plm-btn" data-act="mig-file">เลือกไฟล์ .json มาอัปเกรด</button>
         <input type="file" id="plm-mig-file-in" accept=".json,application/json" style="display:none" />
       </div>
     </div>
@@ -578,6 +580,44 @@ export function renderSettingsTab(container, ui) {
     });
     ui.snack(`ดาวน์โหลด ${outName} แล้ว`, 'ok');
   };
+
+  container.querySelector('[data-act="mig-auto-switch"]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const disableCardRegexes = migOffSw?.getAttribute('data-on') === '1';
+    btn.disabled = true;
+    btn.textContent = 'กำลังอัปเดตและสลับใช้...';
+    try {
+      const res = await autoUpdateAndSwitchPreset({ mode: 'upgrade_active', disableCardRegexes });
+      await scanPreset();
+      ui.refreshHeader();
+      renderSettingsTab(container, ui);
+      ui.snack(`อัปเดตและสลับใช้ "${res.name}" ใน SillyTavern เรียบร้อยแล้ว!`, 'ok');
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '⚡ อัปเดตและสลับใช้ใน ST อัตโนมัติ';
+      ui.snack(`อัปเดตอัตโนมัติไม่สำเร็จ: ${err.message}`, 'err');
+    }
+  });
+
+  container.querySelector('[data-act="mig-official-switch"]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const disableCardRegexes = migOffSw?.getAttribute('data-on') === '1';
+    btn.disabled = true;
+    btn.textContent = 'กำลังโหลดเข้า ST...';
+    try {
+      const res = await autoUpdateAndSwitchPreset({
+        mode: disableCardRegexes ? 'official_native' : 'official_clean',
+      });
+      await scanPreset();
+      ui.refreshHeader();
+      renderSettingsTab(container, ui);
+      ui.snack(`ติดตั้งและสลับใช้ "${res.name}" เรียบร้อยแล้ว!`, 'ok');
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = 'โหลดชุดทางการ v18.8 Clean เข้า ST';
+      ui.snack(`ติดตั้งอัตโนมัติไม่สำเร็จ: ${err.message}`, 'err');
+    }
+  });
 
   container.querySelector('[data-act="mig-active"]')?.addEventListener('click', async () => {
     const active = await getActivePreset();

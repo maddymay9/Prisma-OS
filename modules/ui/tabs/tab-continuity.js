@@ -43,13 +43,14 @@ export function renderContinuityTab(container, ui) {
             </button>
           </div>
           <div class="plm-cchar-tbl">
-            ${c.pose ? `<div class="plm-cchar-k">ท่า</div><div class="plm-cchar-v">${esc(c.pose)}</div>` : ''}
             <div class="plm-cchar-k">ใส่อยู่</div>
             <div class="plm-cchar-v${c.wearDecayed ? ' decayed' : ''}">
               ${esc(c.displayWear || 'ไม่ระบุ')}
               ${c.prevWearRef ? `<div class="plm-meta" style="font-size:11px;font-style:normal;margin-top:2px">อ้างอิงวันก่อน: ${esc(c.prevWearRef)}</div>` : ''}
             </div>
-            ${c.off ? `<div class="plm-cchar-k">ถอดวาง</div><div class="plm-cchar-v">${esc(c.off)}</div>` : ''}
+            ${c.off ? `<div class="plm-cchar-k">ถอดแล้ว</div><div class="plm-cchar-v">${esc(c.off)}</div>` : ''}
+            ${c.pose ? `<div class="plm-cchar-k">ท่าทาง</div><div class="plm-cchar-v">${esc(c.pose)}</div>` : ''}
+            ${c.spot ? `<div class="plm-cchar-k">ตำแหน่ง</div><div class="plm-cchar-v">${esc(c.spot)}</div>` : ''}
             ${c.hold ? `<div class="plm-cchar-k">ถืออยู่</div><div class="plm-cchar-v">${esc(c.hold)}</div>` : ''}
             <div class="plm-cchar-k">สภาพกาย</div>
             <div class="plm-cchar-v">${esc(c.state || 'ปกติ')}</div>
@@ -57,7 +58,7 @@ export function renderContinuityTab(container, ui) {
         </div>`
         )
         .join('')
-    : `<div class="plm-box"><p class="plm-meta">ยังไม่มีข้อมูลตัวละครจากบล็อก ⚡S หรือแท็ก [WEAR] ในแชทนี้</p></div>`;
+    : `<div class="plm-box"><p class="plm-meta">ยังไม่มีข้อมูลตัวละครจากบล็อก ⚡S / ⚡L หรือแท็ก [WEAR] ในแชทนี้ (กด "สแกนใหม่" หากเพิ่งเพิ่มข้อความ)</p></div>`;
 
   const startIso = st?.start
     ? `${st.start.y}-${String(st.start.m).padStart(2, '0')}-${String(st.start.d).padStart(2, '0')}`
@@ -66,7 +67,7 @@ export function renderContinuityTab(container, ui) {
   container.innerHTML = `
     <div class="plm-box">
       <div class="plm-box-hd">
-        <div class="plm-box-title">ตอนนี้ในเรื่อง (Continuity v2)</div>
+        <div class="plm-box-title">ตอนนี้ในเรื่อง (Continuity v2.2)</div>
         <div class="plm-toolbar">
           <button class="plm-btn sm" data-act="preview-state">ดู PrismaState</button>
           <button class="plm-btn sm acc" data-act="rebuild">สแกนใหม่</button>
@@ -93,22 +94,25 @@ export function renderContinuityTab(container, ui) {
       </div>
 
       <div class="plm-meta">
-        อ่านบล็อก ⚡S แล้ว ${st?.deltaCount ?? 0} บล็อก
-        ${st?.lastDeltaMid >= 0 ? `(ล่าสุด #${st.lastDeltaMid})` : ''}
-        ${st?.conflictsResolved ? ` · แก้ไขความขัดแย้งถือ/ถอดแล้ว ${st.conflictsResolved} จุด` : ''}
-        ${st?.decayedOutfitsCount ? ` · ปลดล็อกชุดวันใหม่ ${st.decayedOutfitsCount} ตัวละคร` : ''}
+        อ่าน ⚡S แล้ว <b>${st?.deltaCount ?? 0}</b> บล็อก
+        ${st?.ledgerCount ? ` · ⚡L Ledger <b>${st.ledgerCount}</b> บล็อก` : ''}
+        ${st?.lastDeltaMid >= 0 ? ` (ล่าสุด #${st.lastDeltaMid})` : ''}
+        ${st?.timeSkips?.length ? ` · ตรวจพบ Time-Skip ในเนื้อเรื่อง ${st.timeSkips.length} จุด` : ''}
+        ${st?.conflictsResolved ? ` · แก้ถือ/ถอดขัดกัน ${st.conflictsResolved} จุด` : ''}
+        ${st?.decayedOutfitsCount ? ` · ปลดล็อกชุดวันใหม่ ${st.decayedOutfitsCount} คน` : ''}
       </div>
     </div>
 
     <div class="plm-box">
       <div class="plm-box-hd">
         <div class="plm-box-title">จุดเริ่มเรื่อง &amp; ยุคสมัย (3-Layer Auto-Anchor)</div>
-        <button class="plm-btn sm" data-act="ai-infer">✨ ให้ AI เดาวันเริ่มจากบริบท</button>
+        <button class="plm-btn sm" data-act="ai-infer">✨ ให้ AI อ่านแชทสรุปวันเริ่ม</button>
       </div>
 
       <div class="plm-meta" style="margin-bottom:8px">
         แหล่งที่มาวันเริ่ม: <b>${esc(st?.startSource || 'ยังไม่ได้ระบุ')}</b>
         ${st?.start ? ` (${esc(fmtD(st.start, true, co.yearFmt))})` : ''}
+        ${st?.aiReason ? `<div style="margin-top:3px;opacity:.85">เหตุผล: ${esc(st.aiReason)}</div>` : ''}
       </div>
 
       <div class="plm-toolbar" style="margin-bottom:8px">

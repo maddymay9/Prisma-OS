@@ -47,6 +47,7 @@ export default function App() {
   const presetFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const presetRef = useRef(createSandboxPreset());
+  const presetNameRef = useRef('PRISMA_LUMINARY_v18_7');
   const legacyRegexRef = useRef(createSandboxLegacyRegexes());
   const chatRef = useRef<SandboxMessage[]>(messages);
   const metaRef = useRef<Record<string, any>>({});
@@ -70,10 +71,16 @@ export default function App() {
         saveMetadata: () => {},
       }),
       getActivePreset: () => ({
-        name: 'PRISMA_LUMINARY_v18_7',
+        name: presetNameRef.current,
         data: presetRef.current,
         manager: null,
       }),
+      installAndSwitchPreset: async (presetData: any, targetName: string) => {
+        presetRef.current = presetData;
+        presetNameRef.current = targetName;
+        setStatusNote(`อัปเดตและสลับใช้พรีเซ็ต "${targetName}" อัตโนมัติเรียบร้อยแล้ว!`);
+        return { ok: true, name: targetName, switched: true };
+      },
       updatePresetPrompts: async (onIds: string[], offIds: string[]) => {
         const onSet = new Set(onIds);
         const offSet = new Set(offIds);
@@ -81,7 +88,8 @@ export default function App() {
           if (onSet.has(p.identifier)) p.enabled = true;
           if (offSet.has(p.identifier)) p.enabled = false;
         }
-        for (const o of presetRef.current.prompt_order[0].order) {
+        const ord = presetRef.current.prompt_order?.[0]?.order || [];
+        for (const o of ord) {
           if (onSet.has(o.identifier)) o.enabled = true;
           if (offSet.has(o.identifier)) o.enabled = false;
         }
@@ -183,9 +191,9 @@ PHASE 1 · OUTFIT CHECK: ชุดเมื่อวานปลดล็อก�
 แสงแดดยามเช้าของวันใหม่ลอดผ่านบานเกล็ดไม้สัก เสียงแม่ค้าพายเรือขายข้าวต้มมัดดังแว่วมาจากลำคลองด้านล่าง เช้าวันนี้เป็นวันที่ 4 นับตั้งแต่รสรินหลุดเข้ามาในพระนคร
 
 <!-- ⚡S
-t: 1952-09-23 07:45
-loc: ระเบียงเรือนไม้สักริมคลอง
-ev: เข้าสู่เช้าวันที่ 4 ในพระนคร
+@ 1952-09-23 07:45 | ระเบียงเรือนไม้สักริมคลอง | cast: รสริน
+# รสริน | ใส่: เสื้อผ้าฝ้ายแขนกุดสีครีม, ผ้าถุงลายดอกพิกุล | ถอด: ผ้าคลุมไหล่ (พาดพนักเก้าอี้) | ท่า: ยืนพิงราวระเบียงรับลมเช้า | ที่: ระเบียงชั้นสองด้านติดคลอง | ถือ: ถ้วยชาอุ่น | กาย: สดชื่น, ผมมวยหลวม
++ 1952-09-23 07:45 | เข้าสู่เช้าวันที่ 4 ในพระนคร
 -->`,
     };
     const next = [...chatRef.current, nextDayMsg];

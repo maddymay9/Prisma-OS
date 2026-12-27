@@ -5,7 +5,8 @@
 
 import { BUILTIN_SETS, PRISMA_RE, THINKER_CATALOG } from '../core/constants.js';
 import { getActivePreset, getConfig, saveConfig, updatePresetPrompts } from '../core/st-bridge.js';
-import { bus, clone } from '../core/utils.js';
+import { bus } from '../core/utils.js';
+import { inspectPresetUpdateStatus } from './preset-migrator.js';
 
 let _lastScan = null;
 let _undoStack = [];
@@ -289,17 +290,23 @@ export async function scanPreset() {
   if (curSec.totalCount > 0) sections.push(curSec);
 
   const diagnostics = computeDiagnostics(active.data, byId, activeThinkers);
+  const isPrisma =
+    PRISMA_RE.test(active.name || '') || byId.has('fn-cog-thinker') || byId.has('fn-core-supreme');
+  const updateStatus = isPrisma
+    ? inspectPresetUpdateStatus(active.name || '', active.data)
+    : { needsUpdate: false, currentVer: 'อื่นๆ', targetVer: 'v18.8 Clean', reasons: [] };
 
   _lastScan = {
     ok: true,
     name: active.name || 'Active Preset',
-    isPrisma: PRISMA_RE.test(active.name || '') || byId.has('fn-cog-thinker') || byId.has('fn-core-supreme'),
+    isPrisma,
     total,
     enabledCount,
     sections,
     byId,
     activeThinkers,
     diagnostics,
+    updateStatus,
   };
 
   bus.emit('preset-scanned', _lastScan);

@@ -105,6 +105,7 @@ export function getChatMeta() {
       lib: {},       // { [tag]: [{ id, mid, swipeId, raw, ts, seen }] }
       cst: { start: '', era: '', autoDetected: false, pins: [], pinnedWear: {} },
       thinkStats: { total: 0, visible: 0, native: 0, recovered: 0 },
+      auditLog: [],  // per-turn completeness audit history (up to 60 turns)
       director: { pendingBeat: null, lastStagnation: 0 },
     };
   }
@@ -113,6 +114,7 @@ export function getChatMeta() {
   if (!m.cst) m.cst = { start: '', era: '', autoDetected: false, pins: [], pinnedWear: {} };
   if (!m.cst.pinnedWear) m.cst.pinnedWear = {};
   if (!m.thinkStats) m.thinkStats = { total: 0, visible: 0, native: 0, recovered: 0 };
+  if (!Array.isArray(m.auditLog)) m.auditLog = [];
   if (!m.director) m.director = { pendingBeat: null, lastStagnation: 0 };
   return m;
 }
@@ -274,6 +276,80 @@ export async function updatePresetPrompts(onIds = [], offIds = []) {
 
   bus.emit('preset-mutated');
   return true;
+}
+
+/**
+ * 1-Click Auto-Install & Activate Preset directly inside SillyTavern
+ * (saves via native PresetManager('openai') and switches active preset automatically — zero manual download/import!)
+ */
+export async function installAndSwitchPreset(presetData, targetName = 'PRISMA_LUMINARY_v18_8_Clean') {
+  const ctx = getSTContext();
+  if (!ctx || !presetData || !Array.isArray(presetData.prompts)) {
+    throw new Error('ข้อมูลพรีเซ็ตไม่สมบูรณ์หรือไม่พบ SillyTavern Context');
+  }
+
+  const cleanName = String(targetName || 'PRISMA_LUMINARY_v18_8_Clean')
+    .replace(/\.json$/i, '')
+    .trim();
+
+  if (_sandbox && typeof _sandbox.installAndSwitchPreset === 'function') {
+    const res = await _sandbox.installAndSwitchPreset(presetData, cleanName);
+    bus.emit('preset-mutated');
+    return res || { ok: true, name: cleanName, switched: true };
+  }
+
+  const pm = typeof ctx.getPresetManager === 'function' ? ctx.getPresetManager('openai') : null;
+  if (!pm || typeof pm.savePreset !== 'function') {
+    throw new Error('SillyTavern รุ่นนี้ยังไม่รองรับ PresetManager.savePreset อัตโนมัติ');
+  }
+
+  _savingPreset = true;
+  try {
+    // 1) Save preset file directly into SillyTavern OpenAI presets storage
+    await pm.savePreset(cleanName, presetData, { skipUpdate: false });
+
+    // 2) Switch active OpenAI preset inside SillyTavern
+    let switched = false;
+    if (typeof pm.selectPreset === 'function') {
+      try {
+        await pm.selectPreset(cleanName);
+        switched = true;
+      } catch (_) {}
+    }
+
+    // 3) Sync the native #settings_preset_openai <select> dropdown so ST UI & oai_settings match 100%
+    const sel = document.getElementById('settings_preset_openai');
+    if (sel instanceof HTMLSelectElement) {
+      let opt = Array.from(sel.options).find(
+        (o) => o.text === cleanName || o.value === cleanName
+      );
+      if (!opt) {
+        opt = document.createElement('option');
+        opt.value = cleanName;
+        opt.textContent = cleanName;
+        sel.appendChild(opt);
+      }
+      if (!switched || sel.value !== opt.value) {
+        sel.value = opt.value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        switched = true;
+      }
+    }
+
+    // 4) Sync live in-memory chatCompletionSettings for immediate PRISMA OS scan consistency
+    if (ctx.chatCompletionSettings && typeof ctx.chatCompletionSettings === 'object') {
+      Object.assign(ctx.chatCompletionSettings, presetData);
+      ctx.chatCompletionSettings.preset_settings_openai = cleanName;
+    }
+    if (typeof ctx.saveSettingsDebounced === 'function') {
+      ctx.saveSettingsDebounced();
+    }
+
+    bus.emit('preset-mutated');
+    return { ok: true, name: cleanName, switched };
+  } finally {
+    setTimeout(() => { _savingPreset = false; }, 600);
+  }
 }
 
 /* ── Chat Messages, Character Card & Active Lorebook / World Info ── */

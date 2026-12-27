@@ -1,5 +1,25 @@
 # Changelog — PRISMA OS
 
+## [3.2.0] — Real ⚡S Continuity Parser, Turn Audit Report, 1-Click Auto Preset Updater & Rock-Solid Floating Dock
+### Fixed
+- **Floating Dock Tap-to-Open & Edge-Tuck Position (`modules/ui/shell.js`, `styles/shell.css`)**:
+  - Fixed the mobile tap race condition where `pointerup` opened `<dialog id="plm-root">` synchronously and the browser's synthetic `click` hit the backdrop and closed it 15ms later (added `requestAnimationFrame` defer + 420ms `_openedAtTs` backdrop guard + real DOM `_rootEl.open` check).
+  - Fixed dock jumping back to top-right when edge-tucking on Android Chrome: tracked `lastDragX/lastDragY`, committed dragged coordinates even when `pointercancel` fires near screen edges, mirrored coordinates in `localStorage` (`prisma_os_v3_dock_pos`), removed `contain: layout style`, and reduced tuck overhang to `24%`.
+- **Official PRISMA LUMINARY `⚡S` & `⚡L` Parser (`modules/engines/continuity.js`, `tab-continuity.js`)**:
+  - Added full native parsing for the actual PRISMA LUMINARY `<!-- ⚡S ... -->` specification (`@ YYYY-MM-DD HH:MM | place | cast:`, `# Name | ใส่: | ถอด: | ท่า: | ที่: | ถือ: | กาย:`, `+`, `>`, `~`) plus `<!-- ⚡L ... -->` Story Ledger (`T: ... | D{n}`, `P:`, `C:`), while preserving legacy `t:/loc:/c:` compatibility.
+  - Added automatic Continuity refresh when switching to the `Continuity` tab after new messages arrive, and displayed character exact position (`ตำแหน่ง / ที่`).
+- **Evidence-Based AI Start-Date Inference & Narrative Time-Skip Tracking (`modules/engines/continuity.js`)**:
+  - Layer 1 now reads `⚡L` Ledgers (with `D{n}` back-calculation) and `⚡S` blocks from turn `#0`, plus detects Thai & English narrative time-skips (`วันรุ่งขึ้น`, `ผ่านไปแล้ว N วัน`, `สามสัปดาห์ต่อมา`, `N เดือนต่อมา`) to advance Story Day accurately.
+  - Layer 2 (`inferStartDateWithAI`) now sends a chronological digest of real chat messages (first 6 turns stripped of CoT + all extracted `⚡L`/`⚡S`/`[LOC]` anchors + all middle-chat time-skips + latest 3 turns + Card + Lorebook) so AI grounds `start_date` in real chat evidence.
+
+### Added
+- **Every-Turn Completeness Notifications & Per-Turn Audit Overview (`cognition.js`, `tab-cognition.js`, `shell.js`)**:
+  - Expanded `auditMessage()` to a 4-pillar check (**CoT**, **`⚡S` Continuity**, **Scene/UI Tags**, **Thai Prose Lint**) emitting a clear Dynamic Island summary on every turn (`✓ ครบถ้วน` / `⚠ ขาดบางส่วน` / `✕ พบปัญหา`, configurable in Cognition).
+  - Added persistent per-turn `meta.auditLog` (up to 60 turns) with KPI summary cards, filter chips (`ทั้งหมด` / `ครบถ้วน` / `ขาดบางส่วน` / `พบปัญหา`), and a 1-click **"สแกนทุกเทิร์นในแชท"** history scanner.
+- **1-Click Automatic Preset Update & Switch (`st-bridge.js`, `preset-migrator.js`, `tab-hub.js`, `tab-settings.js`, `/presets/`)**:
+  - Bundled certified `v18.8 Clean` & `v18.8 NativeOnly` presets inside `/presets/` and auto-detected outdated or uncleaned active presets (`< v18.8`, embedded legacy Tavern Helper script, `assistant_prefill`, `fn-core-jailbreak` role).
+  - Added `installAndSwitchPreset()` via SillyTavern's native `PresetManager('openai')` (`savePreset` + `selectPreset` + `#settings_preset_openai` sync) so users can upgrade & activate `v18.8 Clean` directly in 1 click without manual download/import.
+
 ## [3.1.0] — Hybrid Dedicated Lane, Font Studio, Zero-OOM Termux Engine, 10px Micro-Dock & Update Log
 ### Added
 - **3-Mode Engine (`Mode A` / `Mode H · Hybrid` / `Mode B`)**:

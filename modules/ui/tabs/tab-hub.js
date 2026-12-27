@@ -16,6 +16,7 @@ import {
   togglePromptItem,
   undoLastMutation,
 } from '../../engines/preset-hub.js';
+import { autoUpdateAndSwitchPreset } from '../../engines/preset-migrator.js';
 
 let _query = '';
 let _onlyOn = false;
@@ -199,9 +200,30 @@ export function renderHubTab(container, ui) {
     : '';
 
   const allExpanded = scan.sections.length > 0 && _expanded.size >= scan.sections.length;
+  const upd = scan.updateStatus;
+  const updateBannerHTML = upd?.needsUpdate
+    ? `<div class="plm-upd-banner">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+            <span class="plm-ver-tag">อัปเดตพรีเซ็ต</span>
+            <strong style="font-size:13px">พบพรีเซ็ตรุ่นใหม่ ${esc(upd.targetVer)} (คุณใช้อยู่ ${esc(upd.currentVer)})</strong>
+          </div>
+          <button type="button" class="plm-btn sm" data-act="open-preset-log">ดูรายการอัปเดต</button>
+        </div>
+        <div class="plm-meta" style="font-size:11.5px;line-height:1.45">
+          ${upd.reasons.map((r) => `• ${esc(r)}`).join('<br>')}
+        </div>
+        <div class="plm-toolbar">
+          <button type="button" class="plm-btn sm acc" data-act="auto-upd-active">⚡ อัปเดตและสลับใช้อัตโนมัติ (เก็บสวิตช์เดิม)</button>
+          <button type="button" class="plm-btn sm" data-act="auto-upd-official">โหลดชุดทางการ v18.8 Clean แล้วสลับใช้</button>
+        </div>
+      </div>`
+    : '';
 
   container.innerHTML = `
     <div class="plm-hub-root" style="display:flex;flex-direction:column;gap:10px;min-width:0">
+      ${updateBannerHTML}
+
       <div class="plm-sync ${syncStatus}">
         <div class="plm-sync-tx">
           <b>${esc(scan.name)} · เปิดอยู่ ${scan.enabledCount} / ${scan.total}</b>
@@ -331,6 +353,24 @@ export function renderHubTab(container, ui) {
         latest.sections.forEach((s) => _expanded.add(s.id));
       }
       renderHubTab(container, ui);
+    } else if (act === 'open-preset-log') {
+      ui.openUpdateLogModal?.('preset');
+    } else if (act === 'auto-upd-active' || act === 'auto-upd-official') {
+      const mode = act === 'auto-upd-official' ? 'official_clean' : 'upgrade_active';
+      const origText = actBtn.textContent;
+      actBtn.setAttribute('disabled', 'true');
+      actBtn.textContent = 'กำลังอัปเดตและสลับพรีเซ็ต...';
+      try {
+        const res = await autoUpdateAndSwitchPreset({ mode });
+        await scanPreset();
+        ui.refreshHeader();
+        renderHubTab(container, ui);
+        ui.snack(`อัปเดตและสลับเป็น "${res.name}" เรียบร้อยแล้ว!`, 'ok');
+      } catch (err) {
+        actBtn.removeAttribute('disabled');
+        actBtn.textContent = origText;
+        ui.snack(`อัปเดตอัตโนมัติไม่สำเร็จ: ${err.message}`, 'err');
+      }
     } else if (act === 'rescan') {
       await scanPreset();
       ui.refreshHeader();

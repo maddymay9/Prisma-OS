@@ -59,18 +59,40 @@ const TABS = [
   { id: 'settings',   label: 'ธีม & ระบบ',  icon: ICON.settings,   render: renderSettingsTab },
 ];
 
+const DOCK_POS_KEY = 'prisma_os_v3_dock_pos';
+
 let _dockEl = null;
 let _toolbarBtnEl = null;
 let _islandEl = null;
 let _rootEl = null;
 let _activeTab = 'hub';
 let _isOpen = false;
+let _openedAtTs = 0;
+let _lastContinuityChatKey = '';
 let _islandTimer = null;
 let _snackTimer = null;
 let _tuckTimer = null;
 let _menuRetryTimer = null;
 let _unsubs = [];
 let _initOpts = {};
+
+function readSavedDockPos() {
+  try {
+    const raw = localStorage.getItem(DOCK_POS_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (p && (p.side === 'left' || p.side === 'right') && Number.isFinite(Number(p.yPct))) {
+      return { side: p.side, yPct: Math.max(8, Math.min(88, Math.round(Number(p.yPct)))) };
+    }
+  } catch (_) {}
+  return null;
+}
+
+function writeSavedDockPos(side, yPct) {
+  try {
+    localStorage.setItem(DOCK_POS_KEY, JSON.stringify({ side, yPct }));
+  } catch (_) {}
+}
 
 const uiApi = {
   applyTheme,
@@ -185,10 +207,20 @@ function scheduleDockTuck(delayMs = 2400) {
 
 export function applyDockStyle() {
   const d = getConfig().dock;
-  const mode = d.mode || 'floating'; // 'floating' | 'toolbar' | 'both'
+  // Recover persisted dock coordinates if ST settings defaulted before flush
+  if (!d._posLoaded) {
+    d._posLoaded = true;
+    const saved = readSavedDockPos();
+    if (saved) {
+      d.side = saved.side;
+      d.yPct = saved.yPct;
+    }
+  }
+  const mode = d.mode || 'both'; // 'floating' | 'toolbar' | 'both'
   const sizePx = Math.max(10, Math.min(64, Number(d.sizePx ?? 42)));
   const opacity = Math.max(15, Math.min(100, Number(d.opacity ?? 92))) / 100;
   const side = d.side === 'left' ? 'left' : 'right';
+  const yPct = Math.min(88, Math.max(8, Number(d.yPct ?? 46)));
 
   // Expose dock CSS vars globally so Settings live preview mirrors the real dock!
   document.documentElement.style.setProperty('--plm-dock-size', `${sizePx}px`);
@@ -200,13 +232,14 @@ export function applyDockStyle() {
     _dockEl.setAttribute('data-shape', d.shape || 'squircle');
     _dockEl.setAttribute('data-side', side);
     _dockEl.setAttribute('data-micro', sizePx < 24 ? '2' : sizePx < 34 ? '1' : '0');
-    _dockEl.style.top = `${Math.min(86, Math.max(10, Number(d.yPct ?? 46)))}%`;
+    _dockEl.style.top = `${yPct}%`;
+    _dockEl.style.bottom = 'auto';
 
     if (side === 'left') {
-      _dockEl.style.left = '12px';
+      _dockEl.style.left = '10px';
       _dockEl.style.right = 'auto';
     } else {
-      _dockEl.style.right = '12px';
+      _dockEl.style.right = '10px';
       _dockEl.style.left = 'auto';
     }
 
@@ -217,7 +250,7 @@ export function applyDockStyle() {
       clearTimeout(_tuckTimer);
       _dockEl.classList.remove('tucked');
     } else {
-      scheduleDockTuck(1800);
+      scheduleDockTuck(2000);
     }
   }
 
@@ -490,8 +523,9 @@ function ensureSheetMounted() {
       <div class="plm-snack" role="status"></div>
     </div>`;
 
-  // Backdrop click on <dialog> closes cleanly
+  // Backdrop click on <dialog> closes cleanly (guarded against synthetic click immediately after dock tap!)
   _rootEl.addEventListener('click', (e) => {
+    if (Date.now() - _openedAtTs < 420) return;
     if (e.target === _rootEl) closeSheet();
   });
   // Native ESC key / cancel event keeps _isOpen synced & frees RAM
@@ -536,12 +570,17 @@ export function selectTab(tabId) {
         backfillLibrary();
       } else if (_activeTab === 'director') {
         analyzeStagnation();
-      } else if (_activeTab === 'continuity' && !getContinuityState()) {
-        rebuildContinuity()
-          .then(() => {
-            if (_isOpen && _activeTab === 'continuity') renderContinuityTab(body, uiApi);
-          })
-          .catch(() => {});
+      } else if (_activeTab === 'continuity') {
+        const curSt = getContinuityState();
+        const chatSig = `${window?.SillyTavern?.getContext?.()?.chat?.length ?? ''}:${curSt?.lastDeltaMid ?? -1}`;
+        if (!curSt || chatSig !== _lastContinuityChatKey) {
+          _lastContinuityChatKey = chatSig;
+          rebuildContinuity()
+            .then(() => {
+              if (_isOpen && _activeTab === 'continuity') renderContinuityTab(body, uiApi);
+            })
+            .catch(() => {});
+        }
       }
       tab.render(body, uiApi);
     } catch (err) {
@@ -555,6 +594,7 @@ export function openSheet(tabId = null) {
   try {
     ensureSheetMounted();
     _isOpen = true;
+    _openedAtTs = Date.now();
     clearTimeout(_tuckTimer);
     _dockEl?.classList.remove('tucked');
     _rootEl.classList.add('open');
@@ -617,7 +657,10 @@ export function closeSheet() {
 
 /* ── Magnetic Free-Drag + Edge-Snap + Auto-Tuck Floating Dock ── */
 function mountDock() {
-  if (_dockEl) return;
+  if (_dockEl && _dockEl.isConnected) return;
+  // Deduplicate any stale/legacy #plm-dock nodes (e.g. old Tavern Helper remnant)
+  document.querySelectorAll('#plm-dock').forEach((el) => el.remove());
+
   _dockEl = document.createElement('button');
   _dockEl.id = 'plm-dock';
   _dockEl.type = 'button';
@@ -626,16 +669,41 @@ function mountDock() {
   _dockEl.innerHTML = `<span class="plm-dock-ico" style="display:flex;align-items:center;justify-content:center;pointer-events:none">${DOCK_ICONS.prism}</span><span class="plm-dock-badge" style="pointer-events:none"></span>`;
 
   let startX = 0, startY = 0, grabOffX = 0, grabOffY = 0;
+  let lastDragX = 0, lastDragY = 0;
   let moved = false, pressing = false, activePointerId = null;
   let lastDragEndTs = 0;
   let lastTapOpenTs = 0;
 
+  const isSheetActuallyOpen = () =>
+    Boolean(_rootEl && _rootEl.isConnected && (_rootEl.open || _rootEl.hasAttribute('open')));
+
   const triggerOpen = () => {
     const now = Date.now();
-    if (now - lastTapOpenTs < 320) return;
+    if (now - lastTapOpenTs < 350) return;
     lastTapOpenTs = now;
-    if (_isOpen) closeSheet();
-    else openSheet();
+    // Defer to next frame so synthetic click from pointerup NEVER hits the newly mounted <dialog> backdrop!
+    requestAnimationFrame(() => {
+      if (isSheetActuallyOpen()) closeSheet();
+      else openSheet();
+    });
+  };
+
+  const commitDraggedPosition = () => {
+    const rect = _dockEl.getBoundingClientRect();
+    const vw = Math.max(1, window.innerWidth);
+    const vh = Math.max(1, window.innerHeight);
+    const cx = lastDragX > 0 ? lastDragX : rect.left + rect.width / 2;
+    const cy = lastDragY > 0 ? lastDragY : rect.top + rect.height / 2;
+
+    const side = cx < vw / 2 ? 'left' : 'right';
+    const yPct = Math.round(Math.min(88, Math.max(8, (cy / vh) * 100)));
+
+    const cfg = getConfig();
+    cfg.dock.side = side;
+    cfg.dock.yPct = yPct;
+    writeSavedDockPos(side, yPct);
+    saveConfig();
+    applyDockStyle();
   };
 
   _dockEl.addEventListener('pointerdown', (e) => {
@@ -646,6 +714,8 @@ function mountDock() {
     activePointerId = e.pointerId;
     startX = e.clientX;
     startY = e.clientY;
+    lastDragX = 0;
+    lastDragY = 0;
 
     const rect = _dockEl.getBoundingClientRect();
     grabOffX = e.clientX - rect.left;
@@ -665,10 +735,13 @@ function mountDock() {
     }
     if (!moved) return;
 
-    const w = _dockEl.offsetWidth || 46;
-    const h = _dockEl.offsetHeight || 46;
+    const w = _dockEl.offsetWidth || 42;
+    const h = _dockEl.offsetHeight || 42;
     const nx = Math.max(4, Math.min(window.innerWidth - w - 4, e.clientX - grabOffX));
     const ny = Math.max(44, Math.min(window.innerHeight - h - 12, e.clientY - grabOffY));
+
+    lastDragX = nx + w / 2;
+    lastDragY = ny + h / 2;
 
     _dockEl.style.left = `${nx}px`;
     _dockEl.style.right = 'auto';
@@ -684,30 +757,28 @@ function mountDock() {
 
     if (moved) {
       lastDragEndTs = Date.now();
-      const cfg = getConfig();
-      cfg.dock.side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
-      const pct = Math.round(Math.min(86, Math.max(10, (e.clientY / Math.max(1, window.innerHeight)) * 100)));
-      cfg.dock.yPct = pct;
-      saveConfig();
-      applyDockStyle();
+      commitDraggedPosition();
     } else {
       triggerOpen();
     }
   });
 
   _dockEl.addEventListener('pointercancel', () => {
+    const wasMoved = moved;
     pressing = false;
+    moved = false;
     activePointerId = null;
     _dockEl.classList.remove('dragging');
-    if (moved) {
+    if (wasMoved) {
+      // Android Chrome fires pointercancel on edge drags — KEEP the dragged coordinates instead of snapping back!
       lastDragEndTs = Date.now();
-      applyDockStyle();
+      commitDraggedPosition();
     }
   });
 
-  // Reliable native click fallback (covers mobile browsers / accessibility / canceled touch pointer)
+  // Reliable native click fallback (covers keyboard / accessibility / browsers where pointerup wasn't paired)
   _dockEl.addEventListener('click', (e) => {
-    if (Date.now() - lastDragEndTs < 380) {
+    if (Date.now() - lastDragEndTs < 420) {
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -745,20 +816,58 @@ export function initShell(options = {}) {
     bus.on('library-updated', () => refreshDockBadge()),
     bus.on('cognition-audit', (audit) => {
       if (!audit) return;
+      const toastMode = getConfig().cognition?.islandToast || 'all';
+      const turnLabel = audit.mid >= 0 ? `#${audit.mid}` : 'ล่าสุด';
+      const isIssue = audit.status === 'warn' || audit.status === 'partial';
+
+      refreshDockBadge(isIssue);
+
+      if (toastMode === 'off' || toastMode === 'dock_only') return;
+      if (toastMode === 'warn_only' && !isIssue && audit.status !== 'healed') return;
+
+      const checkDetails = (audit.checks || []).map(
+        (ch) => `${ch.ok ? '✓' : '✕'} ${ch.label}: ${ch.detail}`
+      );
+      const extraNotes = [...(audit.issues || []), ...(audit.lint || [])];
+      const details = [...checkDetails, ...extraNotes.filter((n) => !checkDetails.some((c) => c.includes(n)))];
+
       if (audit.status === 'warn') {
-        refreshDockBadge(true);
         showIsland({
-          title: `Cognition · ${audit.thinker} (${audit.issues.length} ข้อสังเกต)`,
-          details: [...audit.issues, ...audit.lint],
+          title: `เทิร์น ${turnLabel} พบปัญหา · ${audit.summary || `${audit.issues.length} จุด`}`,
+          details,
           kind: 'warn',
+          autoHideMs: 6500,
+          actionTab: 'cognition',
+        });
+      } else if (audit.status === 'partial') {
+        showIsland({
+          title: `เทิร์น ${turnLabel} ขาดบางส่วน · ${audit.summary || 'แตะดูรายการที่ขาด'}`,
+          details,
+          kind: 'warn',
+          autoHideMs: 6000,
           actionTab: 'cognition',
         });
       } else if (audit.status === 'healed') {
         showIsland({
-          title: `กู้คืนแท็ก CoT อัตโนมัติแล้ว · ${audit.thinker}`,
+          title: `เทิร์น ${turnLabel} ซ่อมแท็กแล้วครบ · ${audit.summary || audit.thinker}`,
+          details,
           kind: 'ok',
-          autoHideMs: 3200,
+          autoHideMs: 4200,
+          actionTab: 'cognition',
         });
+      } else {
+        // 'pass' / 'ok' / 'native' — show calm completion confirmation on every turn!
+        showIsland({
+          title: `✓ เทิร์น ${turnLabel} ครบถ้วน · ${audit.summary || audit.thinker}`,
+          details,
+          kind: 'ok',
+          autoHideMs: 3800,
+          actionTab: 'cognition',
+        });
+      }
+
+      if (_isOpen && _activeTab === 'cognition') {
+        selectTab('cognition');
       }
     }),
     bus.on('continuity-updated', () => {

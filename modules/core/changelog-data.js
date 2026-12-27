@@ -8,9 +8,22 @@ export const RECOMMENDED_PRESET_VERSION = 'v18.8 Clean';
 
 export const OS_CHANGELOG = [
   {
-    version: '3.1.0',
+    version: '3.2.0',
     date: '27 ธ.ค. 2026',
     tag: 'ล่าสุด',
+    title: 'Real ⚡S Continuity Parser, Turn Audit Report, 1-Click Auto Preset Switcher & Rock-Solid Floating Dock',
+    items: [
+      { kind: 'fix', text: 'แก้ปุ่มลอยกดไม่เปิด (กันคลิกทะลุไปโดนฉากหลัง <dialog> ปิดเองทันที) และแก้ปุ่มลอยดีดกลับมุมขวาบนเมื่อดูดขอบจอ (บันทึกพิกัดล่าสุดแม้ Android Chrome ส่ง pointercancel)' },
+      { kind: 'fix', text: 'แก้แท็บ Continuity ไม่แสดงชุด/สภาพตัวละครจาก ⚡S: รองรับไวยากรณ์จริงของ PRISMA LUMINARY (@ วันที่ | สถานที่ | cast:, # ชื่อ | ใส่: | ถอด: | ท่า: | ที่: | ถือ: | กาย:, +, >, ~) และ Ledger ⚡L ครบ 100%' },
+      { kind: 'fix', text: 'อัปเกรด AI วิเคราะห์วันเริ่มเรื่องให้อ่านแชทจริง (ต้นเรื่อง + Ledger ⚡L/⚡S + Time-Skip ในเนื้อเรื่องเช่น วันรุ่งขึ้น / สามสัปดาห์ต่อมา + ท้ายแชท) ไม่เดามั่วอีกต่อไป' },
+      { kind: 'new', text: 'แจ้งเตือนผลตรวจครบ/ขาดทุกเทิร์นผ่าน Dynamic Island + รายงาน Turn Audit Log ภาพรวมทุกเทิร์นพร้อมปุ่มสแกนแชทย้อนหลังในแท็บ Cognition' },
+      { kind: 'new', text: 'ระบบตรวจจับพรีเซ็ตเก่ากว่า v18.8 Clean อัตโนมัติ พร้อมปุ่มอัปเดตและสลับพรีเซ็ตให้ใน SillyTavern ทันทีใน 1 คลิก (ไม่ต้องโหลดไฟล์ไปนำเข้าเอง)' },
+    ],
+  },
+  {
+    version: '3.1.0',
+    date: '27 ธ.ค. 2026',
+    tag: 'รุ่นก่อนหน้า',
     title: 'Hybrid Dedicated Lane, Font Studio, Zero-OOM Termux Engine & Editorial Preset Hub',
     items: [
       { kind: 'fix', text: 'แก้ค้างและกัน Termux เด้งหลุด (OOM): เปลี่ยนการบันทึกพรีเซ็ตเป็น in-place + debounce 1.2s (ไม่โคลน JSON 1.2MB ซ้ำ), ล้าง DOM ในหน้าต่างทันทีเมื่อปิด OS และไม่สั่ง re-render ทั้งหน้าเวลาสลับสวิตช์' },

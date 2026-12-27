@@ -12,6 +12,9 @@
  *  7. Preserves 100% of all 12 Thinkers, dividers/hierarchy (`╭` / `୨୧`), and all 50 Regex scripts + `baibaiToolkit` groups.
  */
 
+import { RECOMMENDED_PRESET_VERSION, detectPresetVersion } from '../core/changelog-data.js';
+import { getActivePreset, installAndSwitchPreset } from '../core/st-bridge.js';
+
 const SECRET_RE = /(?:AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._-]{24,})/g;
 
 export const DISPLAY_CARD_REGEX_RE =
@@ -207,4 +210,135 @@ export function downloadJsonFile(data, filename = 'PRISMA_LUMINARY_v18_8_Clean.j
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+export const CERTIFIED_PRESET_FILES = {
+  clean: {
+    name: 'PRISMA_LUMINARY_v18_8_Clean',
+    file: 'PRISMA_LUMINARY_v18_8_Clean.json',
+    label: 'v18.8 Clean (แนะนำ)',
+  },
+  native: {
+    name: 'PRISMA_LUMINARY_v18_8_NativeOnly',
+    file: 'PRISMA_LUMINARY_v18_8_NativeOnly.json',
+    label: 'v18.8 NativeOnly',
+  },
+};
+
+/**
+ * Inspect whether the active SillyTavern preset is outdated or still carries
+ * legacy Tavern Helper scripts / assistant_prefill / role conflicts.
+ */
+export function inspectPresetUpdateStatus(presetName = '', presetData = null) {
+  const ver = detectPresetVersion(presetName);
+  const reasons = [];
+
+  if (!ver.isLatest) {
+    reasons.push(`รุ่นปัจจุบัน (${ver.ver}) เก่ากว่า ${RECOMMENDED_PRESET_VERSION} ที่ PRISMA OS รับรอง`);
+  }
+
+  if (presetData && typeof presetData === 'object') {
+    const th = presetData.extensions?.tavern_helper;
+    const hasLegacyScript =
+      (Array.isArray(th?.scripts) &&
+        th.scripts.some((sc) => /PRISMA\s+OS|PRISMA\s+LUMINARY/i.test(String(sc?.name || '')))) ||
+      (Array.isArray(th) &&
+        th.some(
+          (entry) =>
+            Array.isArray(entry) &&
+            entry[0] === 'scripts' &&
+            Array.isArray(entry[1]) &&
+            entry[1].some((sc) => /PRISMA\s+OS|PRISMA\s+LUMINARY/i.test(String(sc?.name || '')))
+        ));
+    if (hasLegacyScript) {
+      reasons.push('พบสคริปต์ Tavern Helper รุ่นเก่าฝังอยู่ในพรีเซ็ต (ควรอัปเดตออกเพื่อกันชนและลดแรม)');
+    }
+    if (typeof presetData.assistant_prefill === 'string' && presetData.assistant_prefill.trim()) {
+      reasons.push('ยังมี assistant_prefill ค้างอยู่ (อาจทำให้ Reverse Proxy กลืน CoT)');
+    }
+    const jb = Array.isArray(presetData.prompts)
+      ? presetData.prompts.find((p) => p.identifier === 'fn-core-jailbreak')
+      : null;
+    if (jb && jb.role === 'assistant') {
+      reasons.push('fn-core-jailbreak ยังเป็น role: assistant (รุ่นใหม่แก้เป็น system แล้ว)');
+    }
+  }
+
+  return {
+    needsUpdate: reasons.length > 0,
+    currentVer: ver.ver,
+    targetVer: RECOMMENDED_PRESET_VERSION,
+    reasons,
+  };
+}
+
+/**
+ * Fetch certified bundled PRISMA LUMINARY v18.8 preset JSON directly from the extension folder
+ * (works both in real SillyTavern third-party extensions and in Vite Sandbox!).
+ */
+export async function fetchBundledCertifiedPreset(variant = 'clean') {
+  const spec = CERTIFIED_PRESET_FILES[variant] || CERTIFIED_PRESET_FILES.clean;
+  const candidateUrls = [];
+  try {
+    candidateUrls.push(new URL(`../../presets/${spec.file}`, import.meta.url).href);
+  } catch (_) {}
+  candidateUrls.push(`/presets/${spec.file}`);
+
+  let lastErr = null;
+  for (const url of candidateUrls) {
+    try {
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (json && Array.isArray(json.prompts)) {
+        return { data: json, spec };
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw new Error(`ไม่สามารถโหลดไฟล์พรีเซ็ตอัปเดตจากส่วนขยายได้ (${lastErr?.message || 'ไม่พบไฟล์'})`);
+}
+
+/**
+ * 1-Click Automatic Preset Update & Switch inside SillyTavern:
+ * - mode 'upgrade_active': upgrades user's current preset in-place (preserving toggles!), saves as v18.8 Clean & switches!
+ * - mode 'official_clean' / 'official_native': loads bundled official v18.8 preset, saves into ST & switches immediately!
+ */
+export async function autoUpdateAndSwitchPreset({ mode = 'upgrade_active', disableCardRegexes = false } = {}) {
+  let presetToInstall = null;
+  let targetName = CERTIFIED_PRESET_FILES.clean.name;
+  let report = null;
+
+  if (mode === 'official_clean' || mode === 'official_native') {
+    const variant = mode === 'official_native' ? 'native' : 'clean';
+    const loaded = await fetchBundledCertifiedPreset(variant);
+    presetToInstall = loaded.data;
+    targetName = loaded.spec.name;
+  } else {
+    const active = await getActivePreset();
+    if (!active?.data || !Array.isArray(active.data.prompts)) {
+      // Fallback seamlessly to official bundled Clean preset if active preset isn't Prisma
+      const loaded = await fetchBundledCertifiedPreset(disableCardRegexes ? 'native' : 'clean');
+      presetToInstall = loaded.data;
+      targetName = loaded.spec.name;
+    } else {
+      const up = upgradePrismaPreset(active.data, { disableCardRegexes });
+      presetToInstall = up.upgraded;
+      report = up.report;
+      const cleanBase = String(active.name || 'PRISMA_LUMINARY')
+        .replace(/\.json$/i, '')
+        .replace(/_?v\d+[._]\d+(?:[._]\d+)?(?:_(?:Clean|NativeOnly))?$/i, '')
+        .replace(/\s+/g, '_') || 'PRISMA_LUMINARY';
+      targetName = `${cleanBase}_v18_8_${disableCardRegexes ? 'NativeOnly' : 'Clean'}`;
+    }
+  }
+
+  const installRes = await installAndSwitchPreset(presetToInstall, targetName);
+  return {
+    ok: true,
+    name: installRes?.name || targetName,
+    switched: Boolean(installRes?.switched),
+    report,
+  };
 }

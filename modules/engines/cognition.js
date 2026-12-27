@@ -1,5 +1,5 @@
 /**
- * PRISMA OS v3.0 — Smart Cognition v2 (Non-Destructive Thinker Runtime Layer)
+ * PRISMA OS v3.2 — Smart Cognition v2.2 (Non-Destructive Thinker Runtime Layer & Full Turn Audit Log)
  *
  * Wraps all 12 Prisma Luminary Thinkers (ALL-ROUND / LITERARY EMPATH / DIALECTIC /
  * WORLD ARCHITECT × FULL / LITE / TURBO) without ever overwriting user prompts:
@@ -9,12 +9,14 @@
  *  3. Concise Fragment Mode: forbids drafting Thai prose inside CoT.
  *  4. Measured <fresh_turn>: JS-only scanner over last 3 AI turns (0 API cost).
  *  5. Smart Tag Recovery v2: fixes the v2.4.0 close-eof prose-swallowing bug.
- *  6. Tier-Aware Watchdog + Thai Lint + Calm Non-Intrusive Diagnostics.
+ *  6. 4-Pillar Turn Completeness Audit (CoT + ⚡S Continuity + Scene/UI Tags + Thai Lint)
+ *     with persistent per-turn Audit History Report & on-demand full-chat scanner!
  */
 
 import { getChat, getChatMeta, getConfig, saveChatMeta, updateMessageText } from '../core/st-bridge.js';
 import { bus, clip } from '../core/utils.js';
-import { getActiveThinker } from './preset-hub.js';
+import { parseDeltaBlock } from './continuity.js';
+import { getActiveThinker, getLastScan } from './preset-hub.js';
 
 const THAI_CLICHES = [
   'รอยยิ้มมุมปาก',
@@ -32,11 +34,32 @@ const THAI_CLICHES = [
 ];
 
 const PHASE_HINT_RE = /(?:PHASE\s*[0-8]|STAGE\s*[1-4]|FINAL\s*GUARDRAILS|CHECKLIST|INTENT|SUBTEXT|PACING|CONTINUITY|BEAT\s*\d|ARCHETYPE)/i;
+const MAX_AUDIT_LOG = 60;
 
 let _lastAudit = null;
 
 export function getLastAudit() {
-  return _lastAudit;
+  if (_lastAudit) return _lastAudit;
+  const log = getAuditLog();
+  return log.length ? log[0] : null;
+}
+
+export function getAuditLog() {
+  const meta = getChatMeta();
+  return Array.isArray(meta?.auditLog) ? meta.auditLog : [];
+}
+
+function recordAuditToLog(audit) {
+  const meta = getChatMeta();
+  if (!meta) return;
+  if (!Array.isArray(meta.auditLog)) meta.auditLog = [];
+  const idx = meta.auditLog.findIndex((a) => a.mid === audit.mid);
+  if (idx >= 0) meta.auditLog.splice(idx, 1);
+  meta.auditLog.unshift(audit);
+  if (meta.auditLog.length > MAX_AUDIT_LOG) {
+    meta.auditLog.length = MAX_AUDIT_LOG;
+  }
+  saveChatMeta();
 }
 
 /**
@@ -140,7 +163,6 @@ export function handlePromptReady(eventData) {
   const thinker = getActiveThinker();
   const messages = eventData.chat;
 
-  // 1) Suppress broken trailing assistant prefill (<prisma_cot>) when Proxy-Safe is on
   if (cfg.cognition.proxySafe && messages.length > 0) {
     const last = messages[messages.length - 1];
     if (last && last.role === 'assistant') {
@@ -151,7 +173,6 @@ export function handlePromptReady(eventData) {
     }
   }
 
-  // 2) Inject Measured <fresh_turn> anti-repetition guard + Proxy-Safe Depth-0 Contract
   const injections = [];
   if (cfg.cognition.freshTurn) {
     const ft = buildFreshTurnGuard();
@@ -172,19 +193,16 @@ export function handlePromptReady(eventData) {
 
 /**
  * Smart Tag Recovery v2 — NEVER swallows Thai narrative prose!
- * Fixes the v2.4.0 close-eof bug observed in user's screenshot.
  */
 export function smartRecoverCoT(rawText) {
   const text = String(rawText || '');
   if (!text) return { text, changed: false, action: 'none' };
 
-  // Case 1: Properly paired <prisma_cot>, <prisma_plan>, or <think>
   const pairedRe = /<(prisma_cot|prisma_plan|think|thinking)>([\s\S]*?)<\/\1>/i;
   if (pairedRe.test(text)) {
     return { text, changed: false, action: 'paired' };
   }
 
-  // Case 2: Orphan opening tag (e.g., proxy ate the closing tag OR ST prepended <prisma_cot> directly onto Thai prose!)
   const orphanOpenRe = /^\s*<(prisma_cot|prisma_plan|think|thinking)>\s*/i;
   const om = orphanOpenRe.exec(text);
   if (om) {
@@ -193,7 +211,6 @@ export function smartRecoverCoT(rawText) {
     const hasPhaseHeaders = PHASE_HINT_RE.test(body.slice(0, 1400));
 
     if (!hasPhaseHeaders) {
-      // Pure Thai narrative prose with stray prepended <prisma_cot> -> strip orphan tag cleanly!
       return {
         text: body.trimStart(),
         changed: true,
@@ -201,7 +218,6 @@ export function smartRecoverCoT(rawText) {
       };
     }
 
-    // Has genuine CoT phase headers, find exact boundary where Thai narrative or [LOC] begins
     const cutIdx = findProseBoundary(body);
     if (cutIdx > 0 && cutIdx < body.length - 10) {
       const cotPart = body.slice(0, cutIdx).trimEnd();
@@ -213,7 +229,6 @@ export function smartRecoverCoT(rawText) {
       };
     }
 
-    // Never append </prisma_cot> at EOF if prose boundary is uncertain — strip orphan tag to protect story!
     return {
       text: body.trimStart(),
       changed: true,
@@ -221,7 +236,6 @@ export function smartRecoverCoT(rawText) {
     };
   }
 
-  // Case 3: Orphan closing tag (opening tag was stripped by proxy, closing </prisma_cot> survived)
   const orphanCloseRe = /<\/(prisma_cot|prisma_plan|think|thinking)>/i;
   const cm = orphanCloseRe.exec(text);
   if (cm && cm.index > 20 && cm.index < text.length * 0.65) {
@@ -235,7 +249,6 @@ export function smartRecoverCoT(rawText) {
         action: 'prepend-open',
       };
     }
-    // Stray closing tag inside prose -> strip it
     return {
       text: (text.slice(0, cm.index) + text.slice(cm.index + cm[0].length)).trim(),
       changed: true,
@@ -247,11 +260,9 @@ export function smartRecoverCoT(rawText) {
 }
 
 function findProseBoundary(body) {
-  // 1) Look for [LOC| or [LOCS| or [MOVE| tag starting a scene
   const locMatch = /\n\s*\[(?:LOC|LOCS|MOVE)\|/i.exec(body);
   if (locMatch && locMatch.index > 40) return locMatch.index;
 
-  // 2) Look for blank line followed by Thai narrative paragraph (not a phase/bullet header)
   const blocks = body.split(/\n{2,}/);
   let offset = 0;
   for (let i = 0; i < blocks.length; i++) {
@@ -273,13 +284,20 @@ export function stripAllCotAndTags(text) {
   return String(text || '')
     .replace(/<(prisma_cot|prisma_plan|think|thinking)>[\s\S]*?<\/\1>/gi, '')
     .replace(/<\/?(?:prisma_cot|prisma_plan|think|thinking)>/gi, '')
-    .replace(/<!--\s*⚡S[\s\S]*?-->/g, '')
+    .replace(/<!--\s*⚡[SL][\s\S]*?-->/g, '')
     .replace(/\[[A-Z_]+\|[\s\S]*?\]/g, '')
     .trim();
 }
 
+function isPresetPromptEnabled(id) {
+  const scan = getLastScan();
+  if (!scan?.ok || !scan.byId) return null;
+  const item = scan.byId.get(id);
+  return item ? Boolean(item.enabled) : null;
+}
+
 /**
- * Audit a received AI message (Tier-Aware + Mode-Aware + Thai Lint).
+ * 4-Pillar Turn Completeness Audit (CoT + ⚡S Continuity + Scene/UI Tags + Thai Prose Lint).
  */
 export function auditMessage(msg, mid = -1) {
   const cfg = getConfig();
@@ -293,41 +311,124 @@ export function auditMessage(msg, mid = -1) {
   const hasNativeReasoning = !!nativeReasoning;
 
   const issues = [];
+  const missing = [];
   const lint = [];
+  const checks = [];
 
+  /* ── Pillar 1: CoT / Thinker ── */
   if (thinker) {
     if (!hasVisibleCoT) {
       if (hasNativeReasoning) {
         if (cfg.cognition.mode === 'strict') {
           issues.push('พบเฉพาะ Native Reasoning (ไม่มีบล็อก CoT ตาม Thinker)');
+          checks.push({ key: 'cot', label: 'CoT', state: 'err', ok: false, detail: 'มีเฉพาะ Native Think (โหมด Strict)' });
+        } else {
+          checks.push({ key: 'cot', label: 'CoT', state: 'ok', ok: true, detail: 'Native Reasoning' });
         }
       } else if (cfg.cognition.mode !== 'observe') {
+        missing.push('บล็อก CoT');
         issues.push('ไม่พบ CoT — พร็อกซีหรือโมเดลอาจข้ามบล็อกคิด (ลองเปิด Tag Alias <prisma_plan>)');
+        checks.push({ key: 'cot', label: 'CoT', state: 'miss', ok: false, detail: 'หายไป / ไม่พบแท็ก' });
+      } else {
+        checks.push({ key: 'cot', label: 'CoT', state: 'info', ok: true, detail: 'Observe (ไม่พบ CoT)' });
       }
     } else {
-      // Check tier-appropriate phases
       const phaseList = thinker.phases.split('|');
       const hitCount = phaseList.filter((ph) => new RegExp(ph.replace(/\s+/g, '\\s+'), 'i').test(cotText)).length;
       const minExpected = thinker.tier === 'TURBO' ? 2 : thinker.tier === 'LITE' ? 3 : 4;
+      let cotOk = true;
+      let cotDetail = `ครบ ${hitCount}/${phaseList.length} เฟส`;
+
       if (cfg.cognition.mode === 'strict' && hitCount < minExpected) {
-        issues.push(`ครบ ${hitCount}/${phaseList.length} เฟส (${thinker.label})`);
+        cotOk = false;
+        issues.push(`CoT ไม่ครบเฟส (${hitCount}/${phaseList.length} · ${thinker.label})`);
       }
 
-      // Check prose-drafting leak inside CoT
       const longThaiLine = cotText.split('\n').some((l) => {
         const t = l.trim();
         const th = (t.match(/[\u0E00-\u0E7F]/g) || []).length;
         return t.length > 260 && th / t.length > 0.65 && !/^[-*•]/.test(t);
       });
       if (longThaiLine) {
+        cotOk = false;
+        cotDetail = 'พบร่างนิยายยาวใน CoT';
         issues.push('พบการร่างย่อหน้านิยายยาวใน CoT (อาจทำให้สำนวนหลักทื่อ)');
       }
+
+      checks.push({
+        key: 'cot',
+        label: 'CoT',
+        state: cotOk ? 'ok' : 'err',
+        ok: cotOk,
+        detail: cotDetail,
+      });
     }
+  } else {
+    checks.push({
+      key: 'cot',
+      label: 'CoT',
+      state: hasVisibleCoT ? 'ok' : 'info',
+      ok: true,
+      detail: hasVisibleCoT ? 'พบ CoT' : 'ไม่ได้เปิด Thinker',
+    });
   }
 
-  // Thai Lint on narrative prose
+  /* ── Pillar 2: Continuity ⚡S & Story Ledger ⚡L ── */
+  const expectState =
+    cfg.continuity.on && isPresetPromptEnabled('pl-continuity-state') !== false;
+  const deltaMatch = /<!--\s*⚡S([\s\S]*?)-->/.exec(raw);
+  const ledgerMatch = /<!--\s*⚡L([\s\S]*?)-->/.exec(raw);
+  let hasDelta = false;
+  let deltaChars = 0;
+
+  if (deltaMatch) {
+    hasDelta = true;
+    const parsed = parseDeltaBlock(deltaMatch[1]);
+    deltaChars = parsed.chars.length;
+    if (!parsed.t && !parsed.loc && !deltaChars) {
+      issues.push('พบบล็อก ⚡S แต่รูปแบบภายในอ่านเวลา/ตัวละครไม่ได้');
+      checks.push({ key: 'state', label: '⚡S', state: 'err', ok: false, detail: 'รูปแบบผิด/ว่าง' });
+    } else {
+      checks.push({
+        key: 'state',
+        label: '⚡S',
+        state: 'ok',
+        ok: true,
+        detail: `ครบ (${deltaChars} ตัวละคร${parsed.t ? ' · มีเวลา' : ''})`,
+      });
+    }
+  } else if (expectState) {
+    missing.push('บล็อก ⚡S');
+    checks.push({ key: 'state', label: '⚡S', state: 'miss', ok: false, detail: 'ขาดบล็อกสภาพตัวละคร' });
+  } else if (ledgerMatch) {
+    checks.push({ key: 'state', label: '⚡L', state: 'ok', ok: true, detail: 'พบ Ledger ⚡L' });
+  }
+
+  /* ── Pillar 3: Scene & UI Tags ── */
+  const tagMatches = [...raw.matchAll(/\[([A-Z][A-Z0-9_]{1,14})\|/g)].map((m) => m[1]);
+  const uniqueTags = [...new Set(tagMatches)];
+  const hasLoc = uniqueTags.includes('LOC') || uniqueTags.includes('LOCS') || uniqueTags.includes('MOVE');
+  const expectLoc = isPresetPromptEnabled('pl-mod-tag_plain') === true;
+
+  if (expectLoc && !hasLoc) {
+    missing.push('แท็ก [LOC]');
+    checks.push({ key: 'tags', label: 'แท็กฉาก', state: 'miss', ok: false, detail: 'ขาด [LOC] นำฉาก' });
+  } else {
+    checks.push({
+      key: 'tags',
+      label: 'แท็กฉาก',
+      state: 'ok',
+      ok: true,
+      detail: uniqueTags.length ? `${uniqueTags.length} แท็ก (${uniqueTags.slice(0, 3).join(', ')})` : 'ไม่มีแท็กเสริม',
+    });
+  }
+
+  /* ── Pillar 4: Thai Prose Lint ── */
+  const prose = stripAllCotAndTags(raw);
+  if (prose.length < 30) {
+    issues.push('เนื้อเรื่องหลักสั้นผิดปกติหรือว่างเปล่า');
+  }
   if (cfg.cognition.thaiLint) {
-    const prose = stripAllCotAndTags(raw);
     if (/\{\{(?:char|user)\}\}/i.test(prose)) {
       lint.push('หลุดมาโคร {{char}}/{{user}} ในเนื้อเรื่อง');
     }
@@ -342,24 +443,60 @@ export function auditMessage(msg, mid = -1) {
       lint.push(`สำนวนซ้ำหนาแน่น (${foundCliches.slice(0, 3).join(', ')})`);
     }
   }
+  checks.push({
+    key: 'lint',
+    label: 'ภาษาไทย',
+    state: lint.length ? 'err' : 'ok',
+    ok: lint.length === 0,
+    detail: lint.length ? `${lint.length} จุดเตือน` : 'สะอาดเรียบร้อย',
+  });
 
-  let status = 'ok';
-  if (issues.length > 0) status = 'warn';
-  else if (!hasVisibleCoT && hasNativeReasoning) status = 'native';
+  /* ── Overall Verdict & Concise Summary ── */
+  let status = 'pass';
+  if (issues.length > 0 || lint.length > 0) {
+    status = 'warn';
+  } else if (missing.length > 0) {
+    status = 'partial';
+  } else if (!hasVisibleCoT && hasNativeReasoning) {
+    status = 'native';
+  }
+
+  let summary = '';
+  if (status === 'pass' || status === 'native') {
+    const bits = [];
+    if (hasVisibleCoT) bits.push('CoT ✓');
+    else if (hasNativeReasoning) bits.push('Native ✓');
+    if (hasDelta) bits.push(`⚡S ✓ (${deltaChars})`);
+    if (uniqueTags.length) bits.push(`${uniqueTags.length} แท็ก`);
+    summary = bits.join(' · ') || 'ครบถ้วน';
+  } else if (status === 'partial') {
+    summary = `ขาด ${missing.join(', ')}`;
+  } else {
+    const errs = [...missing.map((m) => `ขาด ${m}`), ...issues, ...lint];
+    summary = clip(errs[0] || `พบปัญหา ${errs.length} จุด`, 48);
+  }
 
   const result = {
     mid,
     status,
+    summary,
     thinker: thinker ? thinker.label : 'ไม่มี Thinker เปิดอยู่',
     tier: thinker?.tier || 'NONE',
     archetype: thinker?.archetype || 'NONE',
     hasVisibleCoT,
     hasNativeReasoning,
+    hasDelta,
+    deltaChars,
+    tags: uniqueTags,
+    proseChars: prose.length,
     cotTag: cotMatch ? cotMatch[1] : null,
     cotChars: cotText.length,
+    checks,
+    missing,
     issues,
     lint,
     healedAction: 'none',
+    excerpt: clip(prose, 72),
     ts: Date.now(),
   };
 
@@ -368,10 +505,35 @@ export function auditMessage(msg, mid = -1) {
 }
 
 /**
+ * Scan all existing AI messages in the current chat to populate the Turn Audit Overview Report!
+ */
+export function scanAllChatTurns() {
+  const chat = getChat();
+  const meta = getChatMeta();
+  const results = [];
+
+  for (let mid = 0; mid < chat.length; mid++) {
+    const msg = chat[mid];
+    if (!msg || msg.is_user || msg.is_system || !msg.mes) continue;
+    const a = auditMessage(msg, mid);
+    results.push(a);
+  }
+
+  // Newest first, capped at MAX_AUDIT_LOG
+  const ordered = results.reverse().slice(0, MAX_AUDIT_LOG);
+  if (meta) {
+    meta.auditLog = ordered;
+    saveChatMeta();
+  }
+  if (ordered.length) _lastAudit = ordered[0];
+  return ordered;
+}
+
+/**
  * Full pipeline called on MESSAGE_RECEIVED:
  * 1. Smart Tag Recovery (if silentHeal enabled)
- * 2. Tier-Aware Audit + Thai Lint
- * 3. Update per-chat Thinker stats & emit calm notification
+ * 2. 4-Pillar Turn Audit + Thai Lint
+ * 3. Persist per-turn report to meta.auditLog + emit notification
  */
 export async function processReceivedMessage(mid) {
   const cfg = getConfig();
@@ -392,19 +554,18 @@ export async function processReceivedMessage(mid) {
 
   const audit = auditMessage(chat[mid], mid);
   audit.healedAction = healedAction;
-  if (healedAction !== 'none' && audit.status === 'ok') {
+  if (healedAction !== 'none' && (audit.status === 'pass' || audit.status === 'ok')) {
     audit.status = 'healed';
   }
 
-  // Track stats in per-chat metadata
   const meta = getChatMeta();
   if (meta) {
     meta.thinkStats.total++;
     if (audit.hasVisibleCoT) meta.thinkStats.visible++;
     else if (audit.hasNativeReasoning) meta.thinkStats.native++;
     if (healedAction !== 'none') meta.thinkStats.recovered++;
-    saveChatMeta();
   }
+  recordAuditToLog(audit);
 
   _lastAudit = audit;
   bus.emit('cognition-audit', audit);
